@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user settings and SARA HLM personality/model preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "operatingMode": { "type": "string", "enum": ["online", "offline"] },
+        "activeProvider": { "type": "string", "maxLength": 40 },
+        "activeModel": { "type": "string", "maxLength": 120 },
+        "languagePreference": { "type": "string", "enum": ["auto", "hinglish", "english", "hindi"] },
+        "playfulnessLevel": { "type": "string", "enum": ["balanced", "subtle", "expressive"] },
+        "autoExtractMemories": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "operatingMode", "activeProvider", "activeModel", "languagePreference", "playfulnessLevel", "autoExtractMemories", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A persistent conversation thread between the user and SARA.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "mode": { "type": "string", "enum": ["online", "offline"] },
+        "modelUsed": { "type": "string", "maxLength": 120 },
+        "messageCount": { "type": "integer" },
+        "lastMessagePreview": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "mode", "modelUsed", "messageCount", "lastMessagePreview", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "conversationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "maxLength": 30000 },
+        "modelUsed": { "type": "string", "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["online", "offline"] },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "feedback": { "type": "string", "enum": ["none", "helpful", "corrected"] },
+        "correctionNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "conversationId", "role", "content", "modelUsed", "mode", "feedback", "createdAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "Structured long-term HLM memory entry with approval, category, and contradiction tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["fact", "preference", "project", "correction", "person", "workflow"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "source": { "type": "string", "enum": ["user_taught", "conversation_approved", "correction", "document"] },
+        "approved": { "type": "boolean" },
+        "confidence": { "type": "number" },
+        "tags": { "type": "array" },
+        "contradictsId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "title", "content", "source", "approved", "confidence", "tags", "createdAt", "updatedAt"]
+    },
+    "KnowledgeSource": {
+      "title": "KnowledgeSource",
+      "description": "User-provided document or reference file indexed for HLM retrieval.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "content": { "type": "string", "maxLength": 50000 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "sizeBytes": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "fileName", "mimeType", "content", "summary", "sizeBytes", "enabled", "createdAt", "updatedAt"]
+    },
+    "BlenderProject": {
+      "title": "BlenderProject",
+      "description": "Generated 3D project specification and Blender Python script.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "prompt": { "type": "string", "maxLength": 4000 },
+        "specification": { "type": "string", "maxLength": 12000 },
+        "pythonScript": { "type": "string", "maxLength": 40000 },
+        "targetFormat": { "type": "string", "enum": ["glb", "gltf", "obj", "blend"] },
+        "executionStatus": { "type": "string", "enum": ["script_ready_no_blender_agent", "queued", "exported"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "prompt", "specification", "pythonScript", "targetFormat", "executionStatus", "createdAt", "updatedAt"]
+    },
+    "ResearchReport": {
+      "title": "ResearchReport",
+      "description": "Saved grounded web research summary with real source URLs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "query": { "type": "string", "maxLength": 500 },
+        "summary": { "type": "string", "maxLength": 20000 },
+        "sourcesCount": { "type": "integer" },
+        "sources": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "query", "summary", "sourcesCount", "sources", "createdAt"]
+    },
+    "AutomationLog": {
+      "title": "AutomationLog",
+      "description": "Audit log of device control permission requests, confirmations, revocations, and emergency stops.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "target": { "type": "string", "enum": ["android", "computer", "web"] },
+        "action": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending_native_bridge", "confirmed", "cancelled", "revoked", "emergency_stopped"] },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "target", "action", "status", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and SARA HLM configuration owned strictly by userId."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned conversation threads."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside an owned conversation thread."
+    },
+    "/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Persistent HLM memory records."
+    },
+    "/knowledgeSources/{sourceId}": {
+      "schema": { "$ref": "#/entities/KnowledgeSource" },
+      "description": "User-added documents and reference sources."
+    },
+    "/blenderProjects/{projectId}": {
+      "schema": { "$ref": "#/entities/BlenderProject" },
+      "description": "SARA 3D Studio specifications and Blender Python scripts."
+    },
+    "/researchReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ResearchReport" },
+      "description": "Grounded web research reports."
+    },
+    "/automationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AutomationLog" },
+      "description": "Device Control audit log entries."
+    }
+  }
+}
