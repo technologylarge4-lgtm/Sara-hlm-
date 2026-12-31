@@ -35,3 +35,16 @@ Artifacts से `sara-hlm-debug-apk` download करें। पुरान�
 | Gold | ₹2800 | 10 | 5 (HD) | 500 | 100 |
 
 बदलने के लिए Supabase की `plans` table edit करें।
+
+## 5. Phone Control चालू करना (हर user)
+App → Phone Control → काम लिखें → **Do it on my phone**। पहली बार Accessibility settings खुलेंगी, वहाँ **SARA HLM** चालू करें।
+Android 13+ पर अगर switch बंद (greyed) हो: Settings → Apps → SARA HLM → ⋮ → **Allow restricted settings**।
+
+## 6. SARA Cloud की जगह
+अभी: Free 50 MB, Silver 500 MB, Gold 1 GB (एक file 50 MB तक)। Supabase free plan में कुल 1 GB ही है।
+Pro लेने के बाद बढ़ाने के लिए: `update public.plans set storage_mb = 10240 where id = 'gold';`
+
+## 7. OmniRoute / FreeLLMAPI
+इन्हें अपने server पर चलाएँ, फिर secrets `LLM_API_BASE_URL`, `LLM_API_KEY`, `LLM_API_MODEL` डालें।
+FreeLLMAPI को OmniRoute के अंदर एक provider की तरह जोड़ सकते हैं। दोनों जवाब न दें तो Gemini चलता है।
+Free tiers की शर्तें पढ़ें: कई personal इस्तेमाल के लिए हैं, बिकने वाली app के लिए नहीं।

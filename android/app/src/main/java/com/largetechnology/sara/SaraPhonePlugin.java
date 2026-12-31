@@ -53,6 +53,19 @@ public class SaraPhonePlugin extends Plugin {
         call.resolve(new JSObject().put("text", text));
     }
 
+    /** Full screen control: needs the user to switch on the SARA accessibility service. */
+    @PluginMethod
+    public void control(PluginCall call) {
+        SaraControlService service = SaraControlService.instance;
+        if (service == null) {
+            open(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            call.reject("Turn on 'SARA HLM' in Accessibility settings, then try again.");
+            return;
+        }
+        service.start(call.getString("goal", ""), call.getString("url", ""), call.getString("token", ""), call.getString("apiKey", ""));
+        call.resolve();
+    }
+
     @PluginMethod
     public void run(PluginCall call) {
         String action = call.getString("action", "");

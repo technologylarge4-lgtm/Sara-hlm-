@@ -5,6 +5,7 @@ import {SUPABASE_KEY, SUPABASE_URL, supabase} from '../lib/supabase';
 const SaraPhone = registerPlugin<{
   listen(): Promise<{text: string}>;
   run(o: {action: string; target: string; text: string}): Promise<void>;
+  control(o: {goal: string; url: string; token: string; apiKey: string}): Promise<void>;
 }>('SaraPhone');
 
 interface Action {type: string; action?: string; target?: string | null; text?: string | null}
@@ -44,6 +45,18 @@ export const PhoneView: React.FC = () => {
     }
   };
 
+  const control = async () => {
+    try {
+      const {data} = await supabase.auth.refreshSession();
+      if (!data.session) throw new Error('Please sign in first.');
+      if (!window.confirm('SARA will operate your phone. Screen content is sent to the AI server while it works. Start?')) return;
+      await SaraPhone.control({goal: message, url: `${SUPABASE_URL}/functions/v1/sara-control`, token: data.session.access_token, apiKey: SUPABASE_KEY});
+      setAnswer('SARA started. Use the STOP button at the bottom of the screen at any time.');
+    } catch (err) {
+      setAnswer(err instanceof Error ? err.message : 'Could not start.');
+    }
+  };
+
   const listen = async () => {
     try {
       const {text} = await SaraPhone.listen();
@@ -70,6 +83,7 @@ export const PhoneView: React.FC = () => {
       <div className="flex gap-2">
         <button className={btn} disabled={busy || !message.trim()} onClick={() => send(message)}>Send</button>
         {native && <button className={btn} disabled={busy} onClick={listen}>🎤 Speak</button>}
+        {native && <button className={btn} disabled={busy || !message.trim()} onClick={control}>Do it on my phone</button>}
       </div>
       {!native && <p className="text-xs text-amber-300">Phone actions work only in the Android app.</p>}
       {answer && <p className="text-sm text-slate-200 whitespace-pre-wrap">{answer}</p>}

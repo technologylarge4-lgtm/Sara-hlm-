@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {
   Box,
+  Cloud,
   Crown,
   Sparkles,
   Home,
@@ -22,6 +23,7 @@ import type {NavSection} from './types/sara';
 import {AppConnectionsView} from './views/AppConnectionsView';
 import {ChatView} from './views/ChatView';
 import {CreateView} from './views/CreateView';
+import {FilesView} from './views/FilesView';
 import {HomeView} from './views/HomeView';
 import {PhoneView} from './views/PhoneView';
 import {PlansView} from './views/PlansView';
@@ -37,6 +39,7 @@ const PRIMARY_NAV: Array<{
   {id: 'chat', label: 'Chat', icon: MessageSquare},
   {id: 'create', label: 'Create', icon: Sparkles},
   {id: 'phone', label: 'Phone Control', icon: Phone},
+  {id: 'files', label: 'SARA Cloud', icon: Cloud},
   {id: 'plans', label: 'Plans', icon: Crown},
   {id: 'connections', label: 'App Connections', icon: Link2},
   {id: 'studio3d', label: '3D Studio', icon: Box},
@@ -276,6 +279,8 @@ const SaraWorkspaceShell: React.FC = () => {
         return <CreateView />;
       case 'phone':
         return <PhoneView />;
+      case 'files':
+        return <FilesView />;
       case 'plans':
         return <PlansView />;
       case 'connections':

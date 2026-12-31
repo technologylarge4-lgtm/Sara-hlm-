@@ -1,0 +1,323 @@
+package com.largetechnology.sara;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.hardware.HardwareBuffer;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import android.view.Display;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.json.JSONObject;
+
+/**
+ * Runs a task the user started, one step at a time. Always shows a Stop button, asks before
+ * anything that sends, posts, pays or deletes, and never works inside banking or payment apps.
+ */
+public class SaraControlService extends AccessibilityService {
+    static volatile SaraControlService instance;
+    private static final int MAX_STEPS = 30;
+    private static final Pattern BLOCKED = Pattern.compile(
+            "bank|paytm|phonepe|paisa|bhim|upi|wallet|mobikwik|cred\\.|paypal|packageinstaller|permissioncontroller|com\\.android\\.settings|authenticator");
+    private static final Pattern SENSITIVE = Pattern.compile(
+            "send|post|share|publish|upload|pay|buy|order|delete|remove|install|confirm|submit|call|allow|भेज|पोस्ट|हटा|भुगतान|खरीद");
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final List<AccessibilityNodeInfo> nodes = new ArrayList<>();
+    private volatile Thread worker;
+    private LinearLayout panel;
+    private TextView status;
+    private LinearLayout choices;
+
+    @Override protected void onServiceConnected() { instance = this; }
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
+    @Override public void onInterrupt() { stop(); }
+    @Override public void onDestroy() { stop(); instance = null; super.onDestroy(); }
+
+    synchronized void start(String goal, String url, String token, String apiKey) {
+        stop();
+        showPanel();
+        worker = new Thread(() -> loop(goal, url, token, apiKey));
+        worker.start();
+    }
+
+    synchronized void stop() {
+        if (worker != null) worker.interrupt();
+        worker = null;
+        main.post(this::hidePanel);
+    }
+
+    private void loop(String goal, String url, String token, String apiKey) {
+        Thread me = Thread.currentThread();
+        StringBuilder history = new StringBuilder();
+        String screenshot = null;
+        try {
+            for (int step = 1; step <= MAX_STEPS && worker == me; step++) {
+                Thread.sleep(1200);
+                String app = currentApp();
+                if (BLOCKED.matcher(app.toLowerCase(Locale.ROOT)).find()) {
+                    finish("SARA does not operate banking, payment or settings screens.");
+                    return;
+                }
+                JSONObject body = new JSONObject().put("goal", goal).put("app", app)
+                        .put("screen", readScreen()).put("history", history.toString());
+                if (screenshot != null) body.put("screenshot", screenshot);
+                screenshot = null;
+                JSONObject next = post(url, token, apiKey, body);
+                if (worker != me) return;
+                if (next.has("error")) { finish(next.getString("error")); return; }
+                String action = next.optString("action");
+                String say = next.optString("say");
+                show("Step " + step + ": " + (say.isEmpty() ? action : say));
+                if (action.equals("done") || action.equals("ask")) { finish(say.isEmpty() ? "Done." : say); return; }
+                if (action.equals("look")) {
+                    screenshot = takePicture();
+                    history.append(step).append(". look\n");
+                    continue;
+                }
+                int id = next.optInt("id", -1);
+                AccessibilityNodeInfo node = id >= 0 && id < nodes.size() ? nodes.get(id) : null;
+                String label = node == null ? "" : label(node);
+                // Checked here on the phone, not only by the model.
+                boolean risky = next.optBoolean("sensitive")
+                        || ((action.equals("tap") || action.equals("long_press")) && SENSITIVE.matcher(label.toLowerCase(Locale.ROOT)).find());
+                if (risky && !confirm("Allow: " + action + " " + label + "\n" + say)) { finish("Stopped: you did not allow it."); return; }
+                boolean ok = perform(action, node, next.optString("text"));
+                history.append(step).append(". ").append(action).append(' ').append(label).append(ok ? "" : " (failed)").append('\n');
+            }
+            if (worker == me) finish("Stopped after " + MAX_STEPS + " steps.");
+        } catch (InterruptedException e) {
+            // stopped by the user
+        } catch (Exception e) {
+            finish("Phone control stopped: " + e.getMessage());
+        }
+    }
+
+    private String currentApp() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        return root == null || root.getPackageName() == null ? "" : root.getPackageName().toString();
+    }
+
+    private static String label(AccessibilityNodeInfo n) {
+        CharSequence c = n.getText() != null ? n.getText() : n.getContentDescription();
+        if (c == null) c = n.getViewIdResourceName();
+        String s = c == null ? "" : c.toString().replace('\n', ' ');
+        return s.length() > 80 ? s.substring(0, 80) : s;
+    }
+
+    private String readScreen() {
+        nodes.clear();
+        StringBuilder out = new StringBuilder();
+        collect(getRootInActiveWindow(), out, 0);
+        return out.toString();
+    }
+
+    private void collect(AccessibilityNodeInfo n, StringBuilder out, int depth) {
+        if (n == null || depth > 40 || nodes.size() >= 150) return;
+        if (n.isPassword()) return; // never read passwords
+        String text = label(n);
+        if (n.isVisibleToUser() && (n.isClickable() || n.isEditable() || n.isScrollable() || !text.isEmpty())) {
+            out.append(nodes.size()).append(' ').append(n.isEditable() ? "input" : n.isClickable() ? "button" : n.isScrollable() ? "list" : "text")
+                    .append(" \"").append(text).append("\"\n");
+            nodes.add(n);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out, depth + 1);
+    }
+
+    private boolean perform(String action, AccessibilityNodeInfo node, String text) {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        int h = getResources().getDisplayMetrics().heightPixels;
+        switch (action) {
+            case "open_app": return openApp(text);
+            case "tap": return click(node, AccessibilityNodeInfo.ACTION_CLICK, 60);
+            case "long_press": return click(node, AccessibilityNodeInfo.ACTION_LONG_CLICK, 700);
+            case "type": {
+                if (node == null) return false;
+                Bundle args = new Bundle();
+                args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+                return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            }
+            case "scroll_down": return swipe(w / 2f, h * .7f, w / 2f, h * .3f);
+            case "scroll_up": return swipe(w / 2f, h * .3f, w / 2f, h * .7f);
+            case "swipe_left": return swipe(w * .85f, h / 2f, w * .15f, h / 2f);
+            case "swipe_right": return swipe(w * .15f, h / 2f, w * .85f, h / 2f);
+            case "zoom_in": return pinch(w / 2f, h / 2f, w * .08f, w * .35f);
+            case "zoom_out": return pinch(w / 2f, h / 2f, w * .35f, w * .08f);
+            case "back": return performGlobalAction(GLOBAL_ACTION_BACK);
+            case "home": return performGlobalAction(GLOBAL_ACTION_HOME);
+            case "wait": return true;
+            default: return false;
+        }
+    }
+
+    private boolean openApp(String name) {
+        android.content.Intent launcher = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+        String wanted = name.toLowerCase(Locale.ROOT).trim();
+        if (wanted.isEmpty()) return false;
+        for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(launcher, 0)) {
+            if (r.loadLabel(getPackageManager()).toString().toLowerCase(Locale.ROOT).contains(wanted)) {
+                android.content.Intent i = getPackageManager().getLaunchIntentForPackage(r.activityInfo.packageName);
+                if (i == null) continue;
+                startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean click(AccessibilityNodeInfo node, int action, int millis) {
+        if (node == null) return false;
+        for (AccessibilityNodeInfo n = node; n != null; n = n.getParent()) {
+            if ((n.isClickable() || n.isLongClickable()) && n.performAction(action)) return true;
+        }
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        Path p = new Path();
+        p.moveTo(r.centerX(), r.centerY());
+        return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, millis)).build(), null, null);
+    }
+
+    private static GestureDescription.StrokeDescription line(float x1, float y1, float x2, float y2) {
+        Path p = new Path();
+        p.moveTo(x1, y1);
+        p.lineTo(x2, y2);
+        return new GestureDescription.StrokeDescription(p, 0, 350);
+    }
+
+    private boolean swipe(float x1, float y1, float x2, float y2) {
+        return dispatchGesture(new GestureDescription.Builder().addStroke(line(x1, y1, x2, y2)).build(), null, null);
+    }
+
+    private boolean pinch(float x, float y, float from, float to) {
+        return dispatchGesture(new GestureDescription.Builder().addStroke(line(x - from, y, x - to, y)).addStroke(line(x + from, y, x + to, y)).build(), null, null);
+    }
+
+    private String takePicture() throws InterruptedException {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null;
+        final String[] result = { null };
+        CountDownLatch done = new CountDownLatch(1);
+        takeScreenshot(Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+            @Override public void onSuccess(ScreenshotResult shot) {
+                try (HardwareBuffer buffer = shot.getHardwareBuffer()) {
+                    Bitmap full = Bitmap.wrapHardwareBuffer(buffer, shot.getColorSpace());
+                    if (full != null) {
+                        Bitmap soft = full.copy(Bitmap.Config.ARGB_8888, false);
+                        Bitmap small = Bitmap.createScaledBitmap(soft, 540, soft.getHeight() * 540 / soft.getWidth(), true);
+                        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                        small.compress(Bitmap.CompressFormat.JPEG, 70, bytes);
+                        result[0] = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+                    }
+                }
+                done.countDown();
+            }
+            @Override public void onFailure(int code) { done.countDown(); }
+        });
+        done.await(5, TimeUnit.SECONDS);
+        return result[0];
+    }
+
+    private JSONObject post(String url, String token, String apiKey, JSONObject body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setRequestMethod("POST");
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(90000);
+        c.setDoOutput(true);
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setRequestProperty("apikey", apiKey);
+        c.setRequestProperty("Content-Type", "application/json");
+        try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+        try (InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream()) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            for (int n; (n = in.read(chunk)) > 0; ) bytes.write(chunk, 0, n);
+            return new JSONObject(bytes.toString("UTF-8"));
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private void showPanel() {
+        main.post(() -> {
+            hidePanel();
+            panel = new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setBackgroundColor(Color.argb(230, 7, 11, 20));
+            panel.setPadding(24, 16, 24, 16);
+            status = new TextView(this);
+            status.setTextColor(Color.WHITE);
+            status.setText("SARA is working...");
+            choices = new LinearLayout(this);
+            Button stop = new Button(this);
+            stop.setText("STOP SARA");
+            stop.setOnClickListener(v -> stop());
+            panel.addView(status);
+            panel.addView(choices);
+            panel.addView(stop);
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.BOTTOM;
+            ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(panel, p);
+        });
+    }
+
+    private void hidePanel() {
+        if (panel != null) ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(panel);
+        panel = null;
+    }
+
+    private void show(String text) {
+        main.post(() -> { if (status != null) status.setText(text); });
+    }
+
+    private boolean confirm(String question) throws InterruptedException {
+        final boolean[] yes = { false };
+        CountDownLatch answered = new CountDownLatch(1);
+        main.post(() -> {
+            if (panel == null) { answered.countDown(); return; }
+            status.setText(question);
+            for (String option : new String[] { "Yes, do it", "No" }) {
+                Button b = new Button(this);
+                b.setText(option);
+                b.setOnClickListener(v -> {
+                    yes[0] = option.startsWith("Yes");
+                    choices.removeAllViews();
+                    answered.countDown();
+                });
+                choices.addView(b);
+            }
+        });
+        return answered.await(60, TimeUnit.SECONDS) && yes[0];
+    }
+
+    private void finish(String message) {
+        show(message);
+        main.postDelayed(this::hidePanel, 6000);
+        worker = null;
+    }
+}

@@ -4,4 +4,5 @@
     <string name="title_activity_main">SARA HLM</string>
     <string name="package_name">com.largetechnology.sara</string>
     <string name="custom_url_scheme">com.largetechnology.sara</string>
+    <string name="control_description">Lets SARA tap, type and scroll to do a task you give it. While it works, the screen text (and sometimes a screenshot) is sent to SARA\'s AI server. It shows a Stop button and asks before sending, posting or deleting.</string>
 </resources>

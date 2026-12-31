@@ -4,6 +4,7 @@ export type NavSection =
   | 'create'
   | 'plans'
   | 'phone'
+  | 'files'
   | 'connections'
   | 'studio3d'
   | 'settings';
