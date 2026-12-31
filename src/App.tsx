@@ -52,8 +52,6 @@ const SaraWorkspaceShell: React.FC = () => {
     setNav,
     openSettings,
     user,
-    signIn,
-    signingIn,
     prefs,
     conversations,
     activeConversationId,
@@ -255,11 +253,11 @@ const SaraWorkspaceShell: React.FC = () => {
         ) : (
           <button
             type="button"
-            onClick={signIn}
+            onClick={() => handleSelectNav('plans')}
             disabled={signingIn}
             className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 px-3 py-2 text-xs font-medium text-white transition-colors whitespace-nowrap"
           >
-            {signingIn ? 'Signing in...' : 'Sign in with Google'}
+            Sign in
           </button>
         )}
         <p className="px-1 text-[11px] text-slate-500">

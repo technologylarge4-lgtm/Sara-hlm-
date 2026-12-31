@@ -59,6 +59,13 @@ public class SaraControlService extends AccessibilityService {
     @Override public void onInterrupt() { stop(); }
     @Override public void onDestroy() { stop(); instance = null; super.onDestroy(); }
 
+    boolean busy() { return worker != null; }
+
+    void popup(String text) {
+        showPanel();
+        show(text);
+    }
+
     synchronized void start(String goal, String url, String token, String apiKey) {
         stop();
         showPanel();
@@ -247,7 +254,8 @@ public class SaraControlService extends AccessibilityService {
         c.setConnectTimeout(20000);
         c.setReadTimeout(90000);
         c.setDoOutput(true);
-        c.setRequestProperty("Authorization", "Bearer " + token);
+        if (token.startsWith("dev_")) c.setRequestProperty("x-sara-device", token);
+        else c.setRequestProperty("Authorization", "Bearer " + token);
         c.setRequestProperty("apikey", apiKey);
         c.setRequestProperty("Content-Type", "application/json");
         try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes(StandardCharsets.UTF_8)); }

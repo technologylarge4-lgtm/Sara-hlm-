@@ -22,6 +22,8 @@ export const PlansView: React.FC = () => {
   const [upi, setUpi] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   const load = useCallback(async () => {
     const [p, s] = await Promise.all([
@@ -51,6 +53,14 @@ export const PlansView: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const emailAuth = async (create: boolean) => {
+    setBusy(true);
+    const creds = {email: email.trim(), password};
+    const {data, error} = create ? await supabase.auth.signUp(creds) : await supabase.auth.signInWithPassword(creds);
+    setBusy(false);
+    setNote(error ? error.message : create && !data.session ? 'Check your email and tap the confirm link, then press Sign in. (The page after the link may not open; that is fine.)' : '');
+  };
 
   const upiLink = (plan: Plan) =>
     `upi://pay?pa=${encodeURIComponent(settings!.upi_id!)}&pn=${encodeURIComponent(settings!.payee_name)}&am=${plan.price_inr}&cu=INR&tn=${encodeURIComponent('SARA ' + plan.name)}`;
@@ -103,6 +113,13 @@ export const PlansView: React.FC = () => {
           <p className="text-sm text-slate-300">Sign in to buy a plan and use SARA.</p>
           <button className={btn} onClick={signIn}>Sign in with Google</button>
           {authError && <p className="text-xs text-rose-300">{authError}</p>}
+          <p className="pt-2 text-xs text-slate-400">Or use email</p>
+          <input className={input} type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className={input} type="password" placeholder="Password (8+ characters)" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <div className="flex gap-2">
+            <button className={btn} disabled={busy || !email || password.length < 8} onClick={() => emailAuth(false)}>Sign in</button>
+            <button className={btn} disabled={busy || !email || password.length < 8} onClick={() => emailAuth(true)}>Create account</button>
+          </div>
         </div>
       )}
       {note && <p className="rounded-xl bg-blue-500/10 p-3 text-sm text-blue-200">{note}</p>}

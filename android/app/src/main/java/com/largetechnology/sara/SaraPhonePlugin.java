@@ -27,7 +27,10 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Phone actions. Calls and messages only open the dialer/app: the user presses the final button. */
-@CapacitorPlugin(name = "SaraPhone", permissions = { @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }) })
+@CapacitorPlugin(name = "SaraPhone", permissions = {
+        @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }),
+        @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }),
+        @Permission(alias = "notify", strings = { "android.permission.POST_NOTIFICATIONS" }) })
 public class SaraPhonePlugin extends Plugin {
 
     @PluginMethod
@@ -51,6 +54,53 @@ public class SaraPhonePlugin extends Plugin {
             if (words != null && !words.isEmpty()) text = words.get(0);
         }
         call.resolve(new JSObject().put("text", text));
+    }
+
+    @PluginMethod
+    public void wakeStatus(PluginCall call) {
+        call.resolve(new JSObject().put("enabled", SaraWakeService.running).put("accessibility", SaraControlService.instance != null));
+    }
+
+    @PluginMethod
+    public void openAccessibility(PluginCall call) {
+        open(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setWake(PluginCall call) {
+        if (!Boolean.TRUE.equals(call.getBoolean("enabled", false))) {
+            getContext().stopService(new Intent(getContext(), SaraWakeService.class));
+            SaraWakeService.running = false;
+            SaraWakeService.prefs(getContext()).edit().clear().apply();
+            call.resolve();
+            return;
+        }
+        if (getPermissionState("mic") != PermissionState.GRANTED
+                || (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("notify") == PermissionState.PROMPT)) {
+            requestPermissionForAliases(android.os.Build.VERSION.SDK_INT >= 33 ? new String[] { "mic", "notify" } : new String[] { "mic" }, call, "wakeAnswered");
+            return;
+        }
+        startWake(call);
+    }
+
+    @PermissionCallback
+    private void wakeAnswered(PluginCall call) {
+        if (getPermissionState("mic") != PermissionState.GRANTED) {
+            call.reject("Allow the microphone to use Wake Mode.");
+            return;
+        }
+        startWake(call);
+    }
+
+    private void startWake(PluginCall call) {
+        SaraWakeService.prefs(getContext()).edit()
+                .putString("token", call.getString("token", ""))
+                .putString("url", call.getString("url", ""))
+                .putString("apiKey", call.getString("apiKey", "")).apply();
+        androidx.core.content.ContextCompat.startForegroundService(getContext(), new Intent(getContext(), SaraWakeService.class));
+        SaraWakeService.running = true;
+        call.resolve();
     }
 
     /** Full screen control: needs the user to switch on the SARA accessibility service. */

@@ -1,9 +1,9 @@
 /** Supabase-backed sign-in and per-user data sync (small Firestore-like API used by the store). */
 import {App as NativeApp} from '@capacitor/app';
 import {Browser} from '@capacitor/browser';
-import {Capacitor} from '@capacitor/core';
+import {Capacitor, registerPlugin} from '@capacitor/core';
 import type {Session} from '@supabase/supabase-js';
-import {supabase} from './supabase';
+import {SUPABASE_KEY, SUPABASE_URL, supabase} from './supabase';
 
 export interface User {
   uid: string;
@@ -57,6 +57,8 @@ export function onAuthStateChanged(_auth: unknown, cb: (user: User | null) => vo
 
 export async function signInWithGoogle() {
   const native = Capacitor.isNativePlatform();
+  const settings = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {headers: {apikey: SUPABASE_KEY}}).then((r) => r.json()).catch(() => null);
+  if (settings && !settings.external?.google) throw new Error('Google sign-in is not switched on yet. Use email in the Plans screen.');
   const {data, error} = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {redirectTo: native ? REDIRECT : window.location.origin, skipBrowserRedirect: native},
@@ -66,6 +68,10 @@ export async function signInWithGoogle() {
 }
 
 export async function signOutUser() {
+  if (Capacitor.isNativePlatform()) {
+    await registerPlugin<{setWake(o: {enabled: boolean}): Promise<void>}>('SaraPhone').setWake({enabled: false}).catch(() => {});
+    await supabase.rpc('set_device_token', {p_hash: null});
+  }
   await supabase.auth.signOut();
   // Do not leave one user's chats on a shared phone.
   Object.keys(localStorage)
