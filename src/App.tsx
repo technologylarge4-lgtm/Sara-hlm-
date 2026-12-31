@@ -254,7 +254,6 @@ const SaraWorkspaceShell: React.FC = () => {
           <button
             type="button"
             onClick={() => handleSelectNav('plans')}
-            disabled={signingIn}
             className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 px-3 py-2 text-xs font-medium text-white transition-colors whitespace-nowrap"
           >
             Sign in
