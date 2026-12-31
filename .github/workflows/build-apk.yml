@@ -3,54 +3,48 @@ name: Build SARA HLM Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'sara-hlm-*']
+
+permissions:
+  contents: write
 
 jobs:
   apk:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
+          cache: npm
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install native build tools
-        run: sdkmanager "cmake;3.22.1" "ndk;27.2.12479018"
-
-      - name: Fetch llama.cpp
-        run: bash scripts/fetch-llama-android.sh
-
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps
-
-      - name: TypeScript check
-        run: npx tsc --noEmit
-
-      - name: Build web app
-        run: npm run build
-
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - name: Build Android APK
+      - run: npm ci --legacy-peer-deps
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SARA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sara.jks"
+            echo "SARA_KEYSTORE=$RUNNER_TEMP/sara.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+        env:
+          SARA_KEYSTORE_PASSWORD: ${{ secrets.SARA_KEYSTORE_PASSWORD }}
+        run: chmod +x gradlew && ./gradlew assembleDebug
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk SARA-HLM.apk
+      - uses: actions/upload-artifact@v4
         with:
           name: SARA-HLM-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: SARA-HLM.apk
+      - name: Publish release for users
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.1.${{ github.run_number }}" SARA-HLM.apk --title "SARA HLM 1.1.${{ github.run_number }}" --notes "Download SARA-HLM.apk and open it on your Android phone to install."
