@@ -27,3 +27,9 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// Capacitor's generated Cordova module expects this list; define it so the build does not fail.
+subprojects {
+    ext.cdvPluginPostBuildExtras = []
+    ext.cordovaConfig = [:]
+}
