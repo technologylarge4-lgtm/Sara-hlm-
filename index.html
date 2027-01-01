@@ -401,37 +401,11 @@ h3{font-size:14px;margin-bottom:7px}
   </header>
 
   <div class="card settings-card">
-    <h3>🤖 AI Provider</h3>
-    <p>Provider configuration requires a secure native Android key-storage implementation.</p>
-    <div class="field-label">PROVIDER</div>
-    <select class="field" id="provider">
-      <option value="openai">OpenAI</option><option value="gemini">Google Gemini</option>
-      <option value="groq">Groq</option><option value="deepseek">DeepSeek</option>
-      <option value="claude">Claude</option><option value="openrouter">OpenRouter</option>
-    </select>
-    <div class="field-label">API KEY</div>
-    <input class="field" id="providerKey" type="password" placeholder="Enter provider API key">
-    <button class="primary wide" onclick="saveProvider()">Save Provider Key</button>
-    <div class="status-note" id="providerStatus">Provider connection not checked.</div>
-  </div>
-
-  <div class="card settings-card">
-    <h3>🎙 ElevenLabs Voice</h3>
-    <p>Voice output can use the native voice service when configured.</p>
-    <div class="field-label">ELEVENLABS API KEY</div>
-    <input class="field" id="elevenKey" type="password" placeholder="Enter ElevenLabs API key">
-    <div class="field-label">VOICE ID</div>
-    <input class="field" id="voiceId" class="field" placeholder="Enter voice ID">
-    <button class="primary wide" onclick="saveVoiceSettings()">Save Voice Settings</button>
-    <div class="status-note" id="voiceStatus">Voice settings not checked.</div>
-  </div>
-
-  <div class="card settings-card">
     <h3>⚙ Assistant Preferences</h3>
     <div class="setting-row"><span>Automatic voice replies</span><input class="toggle" type="checkbox" id="autoSpeak" onchange="savePreference('autoSpeak',this.checked)"></div>
     <div class="setting-row"><span>Research mode</span><input class="toggle" type="checkbox" id="researchMode" onchange="savePreference('researchMode',this.checked)"></div>
     <div class="setting-row"><span>Hindi interface preference</span><input class="toggle" type="checkbox" id="hindiMode" onchange="savePreference('hindiMode',this.checked)"></div>
-    <div class="status-note" id="preferenceStatus">Preferences are stored locally in this WebView until native storage is connected.</div>
+    <div class="status-note" id="preferenceStatus">Research mode: जवाब से पहले web search (quota हो तो)।</div>
   </div>
 
   <div class="card settings-card">

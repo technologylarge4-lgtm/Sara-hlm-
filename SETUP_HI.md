@@ -10,7 +10,7 @@
 Supabase की default mail सीमित है। बाकी users के लिए custom SMTP लगाएँ।
 
 ## Server secrets (Supabase → Edge Functions → Secrets)
-- `GEMINI_API_KEY_1` ... `_10`: chat, image, video, phone control
+- `GEMINI_API_KEY_1` ... `_10` (या `Gemini_api_key`): chat, image, video, phone control
 - `LLM_API_BASE_URL`, `LLM_API_KEY`, `LLM_API_MODEL`: OmniRoute या कोई OpenAI-compatible LLM API (https पर hosted होना चाहिए)
 - `ELEVENLABS_API_KEY_1`, `ELEVENLABS_VOICE_ID`: "सुनें" बटन की आवाज़
 

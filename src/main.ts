@@ -47,11 +47,20 @@ const auth = el(`<div id="auth" class="hidden">
 $('app').appendChild(auth);
 const note = (t: string) => ($('aNote').textContent = t);
 const showAuth = (on: boolean) => auth.classList.toggle('hidden', !on);
+// The Google button appears only when Google is switched on in Supabase.
+$('gBtn').classList.add('hidden');
+auth.querySelector('.or')!.classList.add('hidden');
+void fetch(`${URL_}/auth/v1/settings`, {headers: {apikey: KEY}})
+  .then((r) => r.json())
+  .then((s) => {
+    if (!s.external?.google) return;
+    $('gBtn').classList.remove('hidden');
+    auth.querySelector('.or')!.classList.remove('hidden');
+  })
+  .catch(() => {});
 
 async function google() {
   note('Google खुल रहा है...');
-  const settings = await fetch(`${URL_}/auth/v1/settings`, {headers: {apikey: KEY}}).then((r) => r.json()).catch(() => null);
-  if (settings && !settings.external?.google) return note('Google sign-in अभी Supabase में चालू नहीं है। तब तक ईमेल से साइन इन करें।');
   const {data, error} = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {redirectTo: native ? REDIRECT : location.origin, skipBrowserRedirect: native, queryParams: {prompt: 'select_account'}},
@@ -212,6 +221,7 @@ async function talk() {
 }
 if (native) {
   w.SARA = {
+    speakText: (text: string) => void SaraPhone.say({text: text.replace(/```[\s\S]*?```/g, ' ').replace(/[*#`]/g, '')}),
     startBackgroundVoiceService: () => {
       live = true;
       void talk();
