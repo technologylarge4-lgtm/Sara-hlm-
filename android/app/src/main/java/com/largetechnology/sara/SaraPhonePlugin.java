@@ -30,6 +30,7 @@ import java.util.Map;
 @CapacitorPlugin(name = "SaraPhone", permissions = {
         @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }),
         @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }),
+        @Permission(alias = "call", strings = { Manifest.permission.CALL_PHONE }),
         @Permission(alias = "notify", strings = { "android.permission.POST_NOTIFICATIONS" }) })
 public class SaraPhonePlugin extends Plugin {
 
@@ -58,7 +59,8 @@ public class SaraPhonePlugin extends Plugin {
 
     @PluginMethod
     public void wakeStatus(PluginCall call) {
-        call.resolve(new JSObject().put("enabled", SaraWakeService.running).put("accessibility", SaraControlService.instance != null));
+        call.resolve(new JSObject().put("enabled", SaraWakeService.running).put("accessibility", SaraControlService.instance != null)
+                .put("heard", SaraWakeService.lastHeard).put("error", SaraWakeService.lastError));
     }
 
     @PluginMethod
@@ -76,9 +78,9 @@ public class SaraPhonePlugin extends Plugin {
             call.resolve();
             return;
         }
-        if (getPermissionState("mic") != PermissionState.GRANTED
+        if (getPermissionState("mic") != PermissionState.GRANTED || getPermissionState("call") == PermissionState.PROMPT
                 || (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("notify") == PermissionState.PROMPT)) {
-            requestPermissionForAliases(android.os.Build.VERSION.SDK_INT >= 33 ? new String[] { "mic", "notify" } : new String[] { "mic" }, call, "wakeAnswered");
+            requestPermissionForAliases(android.os.Build.VERSION.SDK_INT >= 33 ? new String[] { "mic", "notify", "contacts", "call" } : new String[] { "mic", "contacts", "call" }, call, "wakeAnswered");
             return;
         }
         startWake(call);

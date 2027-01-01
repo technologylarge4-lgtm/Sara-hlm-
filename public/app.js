@@ -117,8 +117,16 @@ async function makeImage(prompt) {
   try {
     const d = await (await saraCall({ task: "image", prompt })).json();
     const img = new Image(); img.src = "data:" + d.mime + ";base64," + d.data; img.onload = scrollChat; body.textContent = ""; body.append(img);
-  } catch (e) { body.textContent = e.message; }
+  } catch (e) { freeImage(prompt, body, e.message); }
   finally { setBusy(false); scrollChat(); }
+}
+/* Backup image service that needs no key (third party, may add a small logo). */
+function freeImage(prompt, body, reason) {
+  body.textContent = "Free server से image बन रही है, एक मिनट तक लग सकता है...";
+  const img = new Image();
+  img.onload = () => { body.textContent = ""; body.append(img); scrollChat(); };
+  img.onerror = () => { body.textContent = reason + " Free server भी busy है, एक मिनट बाद कोशिश करें।"; };
+  img.src = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt.slice(0, 800)) + "?width=768&height=768&seed=" + Date.now() % 100000;
 }
 async function makeVideo(prompt) {
   const body = bubble("sara"); setBusy(true); body.textContent = "Video बन रहा है, कुछ मिनट लग सकते हैं..."; scrollChat();

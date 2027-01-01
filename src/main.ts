@@ -12,7 +12,7 @@ const KEY = 'sb_publishable_3QhB3NNBgj5x_qJ_oLg9_g_HyCKXOdC';
 const REDIRECT = 'com.largetechnology.sara://auth-callback';
 const supabase = createClient(URL_, KEY, {auth: {flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false}});
 const SaraPhone = registerPlugin<{
-  wakeStatus(): Promise<{enabled: boolean; accessibility: boolean}>;
+  wakeStatus(): Promise<{enabled: boolean; accessibility: boolean; heard: string; error: string}>;
   openAccessibility(): Promise<void>;
   openBattery(): Promise<void>;
   setWake(o: {enabled: boolean; token?: string; url?: string; apiKey?: string}): Promise<void>;
@@ -136,7 +136,8 @@ if (native) {
 /* ---------- Wake Mode ---------- */
 const wake = el(`<button class="wake" id="wakeBtn"><span class="wake-core">⏻</span><span><strong>Wake Mode</strong><small id="wakeText">बंद है</small></span></button>`);
 const wakeExtra = el(`<div class="wake-links"><button class="link-btn" id="accessBtn">Accessibility</button><button class="link-btn" id="batteryBtn">Battery: background में चलने दें</button></div>`);
-document.querySelector('.orb-stage')!.before(wake, wakeExtra);
+const wakeInfo = el('<p class="small" id="wakeInfo"></p>');
+document.querySelector('.orb-stage')!.before(wake, wakeExtra, wakeInfo);
 let wakeOn = false;
 let access = false;
 async function refreshWake() {
@@ -147,6 +148,7 @@ async function refreshWake() {
   wake.classList.toggle('on', wakeOn);
   $('wakeText').textContent = wakeOn ? 'चालू है। "Sara" बोलिए' : 'बंद है';
   $('accessBtn').textContent = `Accessibility: ${access ? 'On' : 'Off'}`;
+  $('wakeInfo').textContent = !wakeOn ? '' : s.error ? s.error : s.heard ? `आखिरी बार सुना: ${s.heard}` : 'अभी तक कुछ नहीं सुना।';
 }
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 wake.onclick = async () => {

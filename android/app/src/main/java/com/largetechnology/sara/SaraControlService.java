@@ -41,9 +41,9 @@ import org.json.JSONObject;
  */
 public class SaraControlService extends AccessibilityService {
     static volatile SaraControlService instance;
-    private static final int MAX_STEPS = 30;
+    private static final int MAX_STEPS = 60;
     private static final Pattern BLOCKED = Pattern.compile(
-            "bank|paytm|phonepe|paisa|bhim|upi|wallet|mobikwik|cred\\.|paypal|packageinstaller|permissioncontroller|com\\.android\\.settings|authenticator");
+            "bank|paytm|phonepe|paisa|bhim|upi|wallet|mobikwik|cred\\.|paypal|packageinstaller|permissioncontroller|authenticator");
     private static final Pattern SENSITIVE = Pattern.compile(
             "send|post|share|publish|upload|pay|buy|order|delete|remove|install|confirm|submit|call|allow|भेज|पोस्ट|हटा|भुगतान|खरीद");
 
@@ -61,6 +61,12 @@ public class SaraControlService extends AccessibilityService {
     @Override public void onDestroy() { stop(); instance = null; super.onDestroy(); }
 
     boolean busy() { return worker != null; }
+
+    /** A short popup for a command that is already done. */
+    void flash(String text) {
+        popup(text);
+        main.postDelayed(() -> { if (worker == null) hidePanel(); }, 2500);
+    }
 
     void popup(String text) {
         wakeScreen();
@@ -108,10 +114,10 @@ public class SaraControlService extends AccessibilityService {
         String screenshot = null;
         try {
             for (int step = 1; step <= MAX_STEPS && worker == me; step++) {
-                Thread.sleep(1200);
+                Thread.sleep(step == 1 ? 300 : 700);
                 String app = currentApp();
                 if (BLOCKED.matcher(app.toLowerCase(Locale.ROOT)).find()) {
-                    finish("SARA does not operate banking, payment or settings screens.");
+                    finish("SARA does not operate banking, payment or permission screens.");
                     return;
                 }
                 JSONObject body = new JSONObject().put("goal", goal).put("app", app)
@@ -179,7 +185,7 @@ public class SaraControlService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out, depth + 1);
     }
 
-    private boolean perform(String action, AccessibilityNodeInfo node, String text) {
+    boolean perform(String action, AccessibilityNodeInfo node, String text) {
         int w = getResources().getDisplayMetrics().widthPixels;
         int h = getResources().getDisplayMetrics().heightPixels;
         switch (action) {
@@ -205,7 +211,7 @@ public class SaraControlService extends AccessibilityService {
         }
     }
 
-    private boolean openApp(String name) {
+    boolean openApp(String name) {
         android.content.Intent launcher = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
         String wanted = name.toLowerCase(Locale.ROOT).trim();
         if (wanted.isEmpty()) return false;
