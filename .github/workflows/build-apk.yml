@@ -25,6 +25,13 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run build
       - run: npx cap sync android
+      - name: Add the offline wake-word model (Vosk Hindi, Apache 2.0)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/model.zip" https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip
+          mkdir -p android/app/src/main/assets
+          unzip -q "$RUNNER_TEMP/model.zip" -d android/app/src/main/assets
+          mv android/app/src/main/assets/vosk-model-small-hi-0.22 android/app/src/main/assets/model-hi
+          echo hi-0.22 > android/app/src/main/assets/model-hi/uuid
       - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.SARA_KEYSTORE_BASE64 }}

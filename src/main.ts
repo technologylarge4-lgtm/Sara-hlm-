@@ -18,7 +18,7 @@ const SaraPhone = registerPlugin<{
   setWake(o: {enabled: boolean; token?: string; url?: string; apiKey?: string}): Promise<void>;
   pauseWake(o: {paused: boolean}): Promise<void>;
   listen(): Promise<{text: string}>;
-  say(o: {text: string}): Promise<void>;
+  say(o: {text: string; url?: string; token?: string; apiKey?: string}): Promise<void>;
   shutUp(): Promise<void>;
 }>('SaraPhone');
 const native = Capacitor.isNativePlatform();
@@ -133,8 +133,13 @@ if (native) {
   void NativeApp.getLaunchUrl().then((r) => r && openedWith(r.url));
 }
 
+async function say(text: string) {
+  const {data} = await supabase.auth.getSession();
+  await SaraPhone.say({text, url: `${URL_}/functions/v1/sara-control`, token: data.session?.access_token ?? '', apiKey: KEY});
+}
+
 /* ---------- Wake Mode ---------- */
-const wake = el(`<button class="wake" id="wakeBtn"><span class="wake-core">⏻</span><span><strong>Wake Mode</strong><small id="wakeText">बंद है</small></span></button>`);
+const wake = el(`<button class="wake" id="wakeBtn"><span class="wake-core">🎙️</span><span><strong>Wake Mode</strong><small id="wakeText">बंद है</small></span></button>`);
 const wakeExtra = el(`<div class="wake-links"><button class="link-btn" id="accessBtn">Accessibility</button><button class="link-btn" id="batteryBtn">Battery: background में चलने दें</button></div>`);
 const wakeInfo = el('<p class="small" id="wakeInfo"></p>');
 document.querySelector('.orb-stage')!.before(wake, wakeExtra, wakeInfo);
@@ -146,7 +151,7 @@ async function refreshWake() {
   wakeOn = s.enabled;
   access = s.accessibility;
   wake.classList.toggle('on', wakeOn);
-  $('wakeText').textContent = wakeOn ? 'चालू है। "Sara" बोलिए' : 'बंद है';
+  $('wakeText').textContent = wakeOn ? 'चालू है। "सारा" बोलिए' : 'बंद है';
   $('accessBtn').textContent = `Accessibility: ${access ? 'On' : 'Off'}`;
   $('wakeInfo').textContent = !wakeOn ? '' : s.error ? s.error : s.heard ? `आखिरी बार सुना: ${s.heard}` : 'अभी तक कुछ नहीं सुना।';
 }
@@ -211,7 +216,7 @@ async function talk() {
       w.onLiveTranscript(clean);
       w.onLiveSpeaking(true);
       liveUi('बोल रही हूँ...');
-      await SaraPhone.say({text: clean});
+      await say(clean);
       w.onLiveSpeaking(false);
     }
   } catch (e) {
@@ -223,7 +228,7 @@ async function talk() {
 }
 if (native) {
   w.SARA = {
-    speakText: (text: string) => void SaraPhone.say({text: text.replace(/```[\s\S]*?```/g, ' ').replace(/[*#`]/g, '')}),
+    speakText: (text: string) => void say(text.replace(/```[\s\S]*?```/g, ' ').replace(/[*#`]/g, '')),
     startBackgroundVoiceService: () => {
       live = true;
       void talk();

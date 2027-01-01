@@ -68,6 +68,8 @@ public class SaraControlService extends AccessibilityService {
         main.postDelayed(() -> { if (worker == null) hidePanel(); }, 2500);
     }
 
+    void dismiss() { main.post(this::hidePanel); }
+
     void popup(String text) {
         wakeScreen();
         showPanel();
@@ -130,7 +132,17 @@ public class SaraControlService extends AccessibilityService {
                 String action = next.optString("action");
                 String say = next.optString("say");
                 show("Step " + step + ": " + (say.isEmpty() ? action : say));
-                if (action.equals("done") || action.equals("ask")) { finish(say.isEmpty() ? "Done." : say); return; }
+                if (action.equals("done")) {
+                    finish(say.isEmpty() ? "हो गया" : say);
+                    speak(say.isEmpty() ? "हो गया" : say);
+                    return;
+                }
+                if (action.equals("ask")) {
+                    String reply = ask(say);
+                    if (reply == null) { finish(say); return; }
+                    history.append(step).append(". asked: ").append(say).append(" | owner answered: ").append(reply).append('\n');
+                    continue;
+                }
                 if (action.equals("look")) {
                     screenshot = takePicture();
                     history.append(step).append(". look\n");
@@ -142,7 +154,7 @@ public class SaraControlService extends AccessibilityService {
                 // Checked here on the phone, not only by the model.
                 boolean risky = next.optBoolean("sensitive")
                         || ((action.equals("tap") || action.equals("long_press")) && SENSITIVE.matcher(label.toLowerCase(Locale.ROOT)).find());
-                if (risky && !confirm("Allow: " + action + " " + label + "\n" + say)) { finish("Stopped: you did not allow it."); return; }
+                if (risky && !confirm("Allow: " + action + " " + label + "\n" + say, say)) { finish("Stopped: you did not allow it."); return; }
                 boolean ok = perform(action, node, next.optString("text"));
                 history.append(step).append(". ").append(action).append(' ').append(label).append(ok ? "" : " (failed)").append('\n');
             }
@@ -328,6 +340,9 @@ public class SaraControlService extends AccessibilityService {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.BOTTOM;
             ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(panel, p);
+            panel.setAlpha(0f);
+            panel.setTranslationY(220f);
+            panel.animate().alpha(1f).translationY(0f).setDuration(280).start();
         });
     }
 
@@ -340,7 +355,34 @@ public class SaraControlService extends AccessibilityService {
         main.post(() -> { if (status != null) status.setText(text); });
     }
 
-    private boolean confirm(String question) throws InterruptedException {
+    private static void speak(String text) {
+        SaraWakeService wake = SaraWakeService.instance;
+        if (wake != null) wake.say(text);
+    }
+
+    /** Asks aloud and waits for the spoken answer; null if there is none. */
+    private String ask(String question) throws InterruptedException {
+        SaraWakeService wake = SaraWakeService.instance;
+        if (wake == null) return null;
+        final String[] reply = { null };
+        CountDownLatch answered = new CountDownLatch(1);
+        wake.expectAnswer(question, text -> {
+            reply[0] = text;
+            answered.countDown();
+            return true;
+        });
+        try {
+            answered.await(90, TimeUnit.SECONDS);
+        } finally {
+            wake.cancelAnswer();
+        }
+        return reply[0];
+    }
+
+    private static final Pattern NO = Pattern.compile("नहीं|नही|मत |रहने|रद्द|कैंसल|रुको|\\bno\\b|nahi|cancel|stop");
+    private static final Pattern YES = Pattern.compile("हाँ|हां|^जी|कर दो|करदो|ठीक है|ओके|\\byes\\b|\\bhaan\\b|\\bok\\b");
+
+    private boolean confirm(String question, String spoken) throws InterruptedException {
         final boolean[] yes = { false };
         CountDownLatch answered = new CountDownLatch(1);
         main.post(() -> {
@@ -357,7 +399,23 @@ public class SaraControlService extends AccessibilityService {
                 choices.addView(b);
             }
         });
-        return answered.await(60, TimeUnit.SECONDS) && yes[0];
+        SaraWakeService wake = SaraWakeService.instance;
+        if (wake != null) {
+            wake.expectAnswer((spoken.isEmpty() ? "" : spoken + "। ") + "कर दूँ? हाँ या नहीं बोलिए", text -> {
+                String t = text.toLowerCase(Locale.ROOT);
+                boolean no = NO.matcher(t).find();
+                if (!no && !YES.matcher(t).find()) return false;
+                yes[0] = !no;
+                main.post(() -> { if (choices != null) choices.removeAllViews(); });
+                answered.countDown();
+                return true;
+            });
+        }
+        try {
+            return answered.await(90, TimeUnit.SECONDS) && yes[0];
+        } finally {
+            if (wake != null) wake.cancelAnswer();
+        }
     }
 
     private void finish(String message) {

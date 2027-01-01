@@ -41,7 +41,7 @@ final class QuickCommands {
                 for (String id : camera.getCameraIdList()) {
                     if (Boolean.TRUE.equals(camera.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE))) {
                         camera.setTorchMode(id, on);
-                        return new Result(on ? "टॉर्च चालू" : "टॉर्च बंद", null);
+                        return new Result(on ? "टॉर्च चालू हो गई" : "टॉर्च बंद हो गई", null);
                     }
                 }
             } catch (Exception e) {
@@ -123,7 +123,7 @@ final class QuickCommands {
 
         if (has(t, "खोल|\\bopen\\b|ओपन|kholo|चालू") && !has(t, MULTI + "|search|सर्च|play|प्ले|चला|video|वीडियो")) {
             String name = t.replaceAll("खोलो|खोल दो|खोल|\\bopen\\b|ओपन|kholo|चालू|करो|कर दो|कर|karo| को | app |ऐप|एप", " ").replaceAll("\\s+", " ").trim();
-            if (control.openApp(english(name))) return new Result(name + " खोल रही हूँ", null);
+            if (control.openApp(english(name))) return new Result(name + " खुल गया", null);
         }
         return null;
     }
