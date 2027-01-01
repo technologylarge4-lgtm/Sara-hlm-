@@ -1,0 +1,27 @@
+#auth{position:absolute;inset:0;z-index:40;overflow-y:auto;padding:28px 22px;text-align:center;background:radial-gradient(ellipse at top,#1b1f55,#05060f 65%)}
+#auth .field{margin-top:10px}#auth .wide{margin-top:10px;width:100%}
+.google{width:100%;display:flex;gap:10px;align-items:center;justify-content:center;background:#fff;color:#1f2330;border-radius:14px;padding:13px;font-weight:700}
+.google span{font-size:20px;font-weight:900;color:#4285f4}
+.or{margin:12px 0 2px;color:#8993ad;font-size:12px}
+.lt-orb{width:120px;height:120px;margin:0 auto 18px;position:relative;display:grid;place-items:center;perspective:400px}
+.lt-orb b{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;font-size:22px;background:linear-gradient(140deg,#ffffff40,#6b5cff30);border:1px solid #ffffff66;box-shadow:0 0 30px #8f5cff,inset 0 4px 14px #ffffff55;animation:tilt 3s ease-in-out infinite alternate}
+.lt-orb i{position:absolute;inset:6px;border-radius:50%;border:3px solid transparent;border-top-color:#55d9ff;border-bottom-color:#ff4fa3;animation:orbit 2.4s linear infinite}
+.lt-orb i:nth-child(2){inset:14px;animation-duration:3.3s;animation-direction:reverse}.lt-orb i:nth-child(3){inset:-2px;animation-duration:5s}
+@keyframes orbit{from{transform:rotateX(62deg) rotateZ(0)}to{transform:rotateX(62deg) rotateZ(360deg)}}
+@keyframes tilt{from{transform:rotateY(-28deg)}to{transform:rotateY(28deg)}}
+.wake{display:flex;align-items:center;gap:16px;text-align:left;width:100%;margin-top:12px;padding:16px;border-radius:24px;flex-shrink:0;background:linear-gradient(135deg,#171f36,#101628);border:1px solid #8f7bff55;position:relative;overflow:hidden;transition:transform .15s,box-shadow .4s}
+.wake:active{transform:scale(.95)}
+.wake strong{display:block;font-size:18px}.wake small{color:#9ba9cb}
+.wake-core{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:24px;background:#ffffff12;box-shadow:inset 0 3px 10px #ffffff33;flex-shrink:0}
+.wake.on{box-shadow:0 0 34px #7b5cff88}
+.wake.on .wake-core{background:linear-gradient(135deg,#3d7bff,#b04dff);animation:beat 1.6s ease-out infinite}
+@keyframes beat{0%{box-shadow:0 0 0 0 #8f5cffaa}100%{box-shadow:0 0 0 18px #8f5cff00}}
+.wake.burst:after{content:"";position:absolute;left:45px;top:50%;width:20px;height:20px;margin:-10px;border-radius:50%;background:#8fd8ff88;animation:burst .6s ease-out forwards}
+@keyframes burst{to{transform:scale(28);opacity:0}}
+.wake-links{display:flex;justify-content:space-between;flex-shrink:0}
+.full{position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;background:#05060f;padding:8px;gap:8px}
+.full iframe{flex:1;border:0;border-radius:12px;background:#fff}
+.project{margin-top:8px}
+.upload{display:block;text-align:center;margin:10px 0}
+.file{display:flex;gap:6px;align-items:center;margin-top:8px;padding:12px}
+.file span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}

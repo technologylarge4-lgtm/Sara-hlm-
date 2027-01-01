@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
 public class SaraWakeService extends Service implements RecognitionListener {
     private static final Pattern WAKE = Pattern.compile("\\b(sara|sarah|saara)\\b|सारा|सेरा", Pattern.CASE_INSENSITIVE);
     static volatile boolean running;
+    static volatile boolean paused;
+    private android.os.PowerManager.WakeLock cpu;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable listen = this::listen;
@@ -65,6 +67,12 @@ public class SaraWakeService extends Service implements RecognitionListener {
             return START_NOT_STICKY;
         }
         running = true;
+        paused = false;
+        if (cpu == null) {
+            // Keeps listening while the screen is off.
+            cpu = getSystemService(android.os.PowerManager.class).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "sara:wake");
+            cpu.acquire();
+        }
         again(300);
         return START_NOT_STICKY;
     }
@@ -77,7 +85,12 @@ public class SaraWakeService extends Service implements RecognitionListener {
     private void listen() {
         if (!running) return;
         SaraControlService control = SaraControlService.instance;
-        if (control != null && control.busy()) { again(2000); return; }
+        if (paused || (control != null && control.busy())) {
+            if (recognizer != null) recognizer.destroy();
+            recognizer = null;
+            again(1000);
+            return;
+        }
         if (recognizer != null) recognizer.destroy();
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { stopSelf(); return; }
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -139,6 +152,8 @@ public class SaraWakeService extends Service implements RecognitionListener {
     @Override
     public void onDestroy() {
         running = false;
+        if (cpu != null && cpu.isHeld()) cpu.release();
+        cpu = null;
         main.removeCallbacks(listen);
         if (recognizer != null) recognizer.destroy();
         recognizer = null;

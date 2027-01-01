@@ -1,36 +1,493 @@
-<!doctype html>
-<html lang="en" class="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SARA HLM — Human Learning Machine | Large Technology</title>
-    <meta
-      name="description"
-      content="Personal AI platform by Large Technology featuring SARA's permanent Personality Core, persistent HLM memory, multi-model hub, grounded research, voice mode, and Blender 3D Studio."
-    />
-    <meta property="og:title" content="SARA HLM — Human Learning Machine" />
-    <meta
-      property="og:description"
-      content="Personal AI platform by Large Technology featuring SARA's permanent Personality Core, persistent HLM memory, multi-model hub, grounded research, and Blender 3D Studio."
-    />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#070B14" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="SARA HLM" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body class="bg-[#070B14] text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-100">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#080b18">
+<title>SARA AI | Large Technology</title>
+
+<style>
+:root{
+  --bg:#080b18;
+  --panel:#11172a;
+  --panel2:#171f36;
+  --line:rgba(255,255,255,.09);
+  --text:#f4f6ff;
+  --muted:#8993ad;
+  --blue:#6685ff;
+  --purple:#a16cff;
+  --cyan:#55d9ff;
+  --radius:22px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);
+  font-family:Arial,Helvetica,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit}
+button{color:inherit;cursor:pointer}
+button:focus,input:focus,textarea:focus,select:focus{outline:none}
+#app{height:100%;height:100dvh;max-width:650px;margin:auto;position:relative;
+  overflow:hidden;background:
+  radial-gradient(ellipse at 50% -20%,rgba(78,94,210,.18),transparent 48%),
+  linear-gradient(160deg,#0b1021,#080b18 65%)}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow-y:auto;
+  padding:18px 18px 105px;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.screen.active{display:flex}
+button{border:0}
+.topbar{height:48px;display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;margin-bottom:15px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.4px}
+.brand-mark{width:35px;height:35px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(145deg,#6688ff,#8e54e9);box-shadow:0 5px 22px #617aff55;font-size:18px}
+.brand small{display:block;color:var(--muted);font-size:10px;font-weight:500;margin-top:3px}
+.icon-btn{width:40px;height:40px;border-radius:14px;background:#ffffff0a;
+  border:1px solid var(--line);font-size:18px;display:grid;place-items:center}
+.pill{padding:8px 12px;border-radius:30px;background:#ffffff0a;border:1px solid var(--line);
+  color:#b8c5e5;font-size:11px}
+.card{background:linear-gradient(145deg,#171f36,#101628);border:1px solid var(--line);
+  border-radius:var(--radius);padding:17px;box-shadow:0 12px 35px #0003}
+.muted{color:var(--muted)}
+.small{font-size:11px;color:var(--muted);line-height:1.6}
+h1,h2,h3,p{margin-top:0}
+h1{font-size:27px;line-height:1.2;letter-spacing:-.7px;margin-bottom:8px}
+h2{font-size:19px;margin-bottom:8px}
+h3{font-size:14px;margin-bottom:7px}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:24px 2px 12px}
+.section-head h3{margin:0;font-size:14px}
+.link-btn{background:none;color:#91aaff;font-size:12px;padding:6px}
+.primary{background:linear-gradient(110deg,#527bff,#945df4);border-radius:15px;
+  padding:14px 17px;font-weight:700;box-shadow:0 7px 22px #617aff38}
+.secondary{background:#ffffff0b;border:1px solid var(--line);border-radius:13px;
+  padding:12px 14px}
+.field{width:100%;background:#090f20;border:1px solid #293452;border-radius:13px;
+  color:var(--text);padding:13px;font-size:14px}
+.field::placeholder{color:#69748f}
+.field-label{font-size:11px;color:#a9b4d0;margin:15px 0 8px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hidden{display:none!important}
+
+/* HOME */
+.home-heading{margin:12px 2px 5px}
+.home-heading .eyebrow{color:#91aaff;font-size:11px;letter-spacing:2px;margin-bottom:10px}
+.home-heading h1 span{background:linear-gradient(90deg,#8ba7ff,#c28cff);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.orb-stage{height:245px;display:grid;place-items:center;position:relative;flex-shrink:0}
+.orb-halo{position:absolute;width:205px;height:205px;border-radius:50%;
+  background:radial-gradient(circle,#647fff25,transparent 68%);
+  filter:blur(12px);animation:halo 4s ease-in-out infinite}
+.orb-ring{position:absolute;width:190px;height:190px;border-radius:50%;
+  border:1px solid #7b9aff35;box-shadow:0 0 35px #6d83ff18,inset 0 0 35px #6d83ff18;
+  animation:spin 18s linear infinite}
+.orb-ring:before,.orb-ring:after{content:"";position:absolute;border-radius:50%;
+  border:1px solid #a47bff44;inset:12px;transform:rotateX(65deg)}
+.orb-ring:after{inset:25px;transform:rotateY(65deg)}
+.orb-core{width:130px;height:130px;border-radius:50%;position:relative;
+  background:radial-gradient(circle at 32% 25%,#d4e3ff 0,#8caaff 9%,#5868dd 30%,#5435a5 62%,#151c4b 100%);
+  box-shadow:inset -12px -15px 28px #080b2c99,inset 8px 8px 22px #ffffff55,
+  0 0 35px #718aff88,0 0 90px #7b58ff55;
+  animation:float 4s ease-in-out infinite}
+.orb-core:before{content:"";position:absolute;inset:12px;border-radius:50%;
+  background:linear-gradient(140deg,#ffffff66,transparent 40%,#151a5733)}
+.orb-core:after{content:"";position:absolute;width:42px;height:14px;border-radius:50%;
+  background:#ffffff77;filter:blur(12px);top:24px;left:24px;transform:rotate(-35deg)}
+.orb-stage.thinking .orb-core{animation:think 1s ease-in-out infinite}
+.orb-stage.listening .orb-core{animation:listen 1.4s ease-in-out infinite}
+.orb-stage.speaking .orb-core{animation:speak .55s ease-in-out infinite alternate}
+.orb-caption{position:absolute;bottom:4px;color:#9ba9cb;font-size:11px;letter-spacing:1.5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{50%{transform:translateY(-8px) scale(1.035)}}
+@keyframes halo{50%{transform:scale(1.2);opacity:.65}}
+@keyframes think{50%{transform:scale(.94);filter:hue-rotate(25deg)}}
+@keyframes listen{50%{transform:scale(1.09);box-shadow:0 0 55px #55d9ff99}}
+@keyframes speak{to{transform:scale(1.12);filter:brightness(1.3)}}
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quick{display:flex;align-items:center;gap:11px;text-align:left;padding:14px 12px;
+  border:1px solid var(--line);border-radius:17px;background:linear-gradient(140deg,#18213a,#101629);
+  min-height:68px}
+.quick-icon{width:37px;height:37px;border-radius:12px;display:grid;place-items:center;
+  background:#718bff1c;font-size:18px;flex-shrink:0}
+.quick strong{font-size:12px;display:block}
+.quick small{font-size:10px;color:var(--muted);display:block;margin-top:4px}
+.home-compose{display:flex;gap:9px;margin-top:17px;padding:7px;background:#11182b;
+  border:1px solid var(--line);border-radius:17px}
+.home-compose input{min-width:0;flex:1;background:none;border:0;color:white;padding:8px;font-size:13px}
+.home-compose button{width:42px;border-radius:12px;background:linear-gradient(135deg,#6685ff,#9860ef)}
+
+/* BOTTOM NAV */
+.bottom-nav{position:absolute;bottom:0;left:0;right:0;height:76px;display:flex;
+  justify-content:space-around;align-items:center;padding:7px 8px max(8px,env(safe-area-inset-bottom));
+  background:#0d1325f5;border-top:1px solid var(--line);backdrop-filter:blur(18px);z-index:10}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:53px;
+  color:#78849f;background:none;font-size:19px;padding:5px}
+.nav-item span{font-size:9px}
+.nav-item.active{color:#9bb0ff}
+.nav-item.active i{font-style:normal;text-shadow:0 0 15px #8b9dff}
+
+/* CHAT */
+.chat-screen{padding-bottom:95px}
+.chat-top{display:flex;align-items:center;justify-content:space-between;min-height:45px}
+.chat-title{font-size:14px;font-weight:700}
+.chat-title small{display:block;color:var(--muted);font-size:10px;font-weight:400;margin-top:4px}
+.chat-welcome{text-align:center;padding:38px 8px 25px}
+.mini-orb{width:76px;height:76px;border-radius:50%;margin:0 auto 18px;
+  background:radial-gradient(circle at 30% 25%,#d8e4ff,#7796ff 20%,#5945ba 58%,#171c4b);
+  box-shadow:0 0 40px #738bff55,inset -8px -10px 18px #10143b}
+.chat-welcome h2{font-size:22px}
+.suggestions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.suggestion{background:#ffffff08;border:1px solid var(--line);border-radius:13px;
+  text-align:left;padding:12px;font-size:11px;color:#cbd4ec}
+.messages{display:flex;flex-direction:column;gap:14px;padding:14px 0 20px}
+.message{max-width:88%;padding:13px 15px;border-radius:18px;font-size:13px;line-height:1.55;
+  white-space:pre-wrap;overflow-wrap:anywhere}
+.message.user{align-self:flex-end;background:linear-gradient(130deg,#526fda,#7954c5);
+  border-bottom-right-radius:5px}
+.message.sara{align-self:flex-start;background:linear-gradient(145deg,#18233c,#11182b);
+  border:1px solid #ffffff12;border-bottom-left-radius:5px}
+.message-label{font-size:9px;color:#aab8df;margin-bottom:5px}
+.composer{position:absolute;bottom:83px;left:14px;right:14px;background:#121a2e;
+  border:1px solid #303c5a;border-radius:18px;padding:8px;z-index:3}
+.composer textarea{width:100%;min-height:42px;max-height:100px;resize:none;background:none;
+  border:0;color:white;padding:7px;font-size:13px}
+.composer-bottom{display:flex;align-items:center;justify-content:space-between}
+.composer-tools{display:flex;gap:7px}
+.composer-tools button{width:34px;height:32px;border-radius:10px;background:#ffffff0b;color:#bdc9e6}
+.send-btn{width:37px;height:35px;border-radius:11px;background:linear-gradient(130deg,#6384ff,#995eea)}
+
+/* LIVE */
+.live-screen{align-items:center;text-align:center;padding-bottom:25px}
+.live-screen .topbar{width:100%}
+.live-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+.live-center .orb-stage{height:300px;width:100%}
+.live-center .orb-core{width:155px;height:155px}
+.live-status{font-size:14px;font-weight:700;margin:14px 0 8px}
+.live-transcript{min-height:45px;max-width:330px;color:#9aa8c7;font-size:12px;line-height:1.6}
+.live-controls{display:flex;align-items:center;justify-content:center;gap:24px;margin:20px 0}
+.live-main{height:68px;width:68px;border-radius:50%;font-size:23px;
+  background:linear-gradient(145deg,#6389ff,#965de8);box-shadow:0 0 30px #748aff55}
+.live-side{height:46px;width:46px;border-radius:50%;background:#ffffff0d;border:1px solid var(--line)}
+.live-note{font-size:10px;color:var(--muted);line-height:1.6;max-width:300px}
+
+/* CREATE / TOOLS */
+.prompt-area{min-height:120px;resize:vertical}
+.option-row{display:flex;gap:8px;flex-wrap:wrap}
+.option{background:#ffffff09;border:1px solid var(--line);border-radius:12px;
+  padding:10px 13px;font-size:11px}
+.option.active{background:#637fff26;border-color:#7792ff;color:#b9caff}
+.tool-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tool-card{padding:16px;background:linear-gradient(145deg,#17213a,#101629);
+  border:1px solid var(--line);border-radius:17px;text-align:left}
+.tool-card .symbol{font-size:22px;margin-bottom:12px}
+.tool-card strong{font-size:12px;display:block}
+.tool-card small{font-size:10px;color:var(--muted);display:block;margin-top:5px}
+
+/* PROFILE / SETTINGS */
+.profile-head{text-align:center;padding:22px 12px}
+.avatar{height:75px;width:75px;border-radius:25px;margin:0 auto 14px;
+  display:grid;place-items:center;font-size:27px;font-weight:800;
+  background:linear-gradient(145deg,#6386ff,#a05ee9);box-shadow:0 8px 28px #637fff44}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:15px 2px;border-bottom:1px solid var(--line);font-size:12px}
+.setting-row:last-child{border:0}
+.setting-row button{font-size:11px}
+.settings-card{margin-bottom:13px}
+.settings-card h3{font-size:14px}
+.settings-card p{font-size:11px;color:var(--muted);line-height:1.5}
+.settings-card .field{margin-bottom:9px}
+.toggle{width:42px;height:23px;appearance:none;border-radius:20px;background:#39445d;position:relative}
+.toggle:checked{background:#6685ff}
+.toggle:before{content:"";position:absolute;width:17px;height:17px;left:3px;top:3px;
+  border-radius:50%;background:white;transition:.2s}
+.toggle:checked:before{left:22px}
+.status-note{font-size:10px;color:#9aa8c7;line-height:1.6;margin:9px 0}
+.wide{width:100%;margin-top:8px}
+.toast{position:absolute;bottom:90px;left:20px;right:20px;z-index:30;
+  padding:13px 16px;text-align:center;background:#263452;border:1px solid #ffffff20;
+  border-radius:13px;font-size:12px;box-shadow:0 8px 25px #0008}
+@media(min-width:520px){
+  .screen{padding-left:25px;padding-right:25px}
+  .orb-stage{height:275px}
+}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+<!-- HOME -->
+<section id="home" class="screen active">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">✦</div>
+      <div> SARA AI <small>LARGE TECHNOLOGY</small></div>
+    </div>
+    <button class="icon-btn" onclick="showPage('profile')">☻</button>
+  </header>
+
+  <div class="home-heading">
+    <div class="eyebrow">YOUR AI COMPANION</div>
+    <h1>Hello, Boss.<br><span>What are we creating today?</span></h1>
+    <p class="small">SARA is ready to help you build, learn and explore.</p>
+  </div>
+
+  <div class="orb-stage" id="homeOrb">
+    <div class="orb-halo"></div><div class="orb-ring"></div><div class="orb-core"></div>
+    <div class="orb-caption" id="homeOrbLabel">SARA IS READY</div>
+  </div>
+
+  <div class="home-compose">
+    <input id="homeInput" placeholder="Ask SARA anything..." autocomplete="off">
+    <button onclick="sendHome()">➤</button>
+  </div>
+
+  <div class="section-head"><h3>Quick Actions</h3><span class="small">Explore SARA</span></div>
+  <div class="quick-grid">
+    <button class="quick" onclick="ask('Explain a topic in simple language.')">
+      <span class="quick-icon">📚</span><span><strong>Explain a topic</strong><small>Learn something new</small></span>
+    </button>
+    <button class="quick" onclick="ask('Help me build a website step by step.')">
+      <span class="quick-icon">🌐</span><span><strong>Build a website</strong><small>Turn ideas into reality</small></span>
+    </button>
+    <button class="quick" onclick="ask('Give me some creative project ideas.')">
+      <span class="quick-icon">💡</span><span><strong>Creative ideas</strong><small>Think beyond limits</small></span>
+    </button>
+    <button class="quick" onclick="ask('Help me write and understand code.')">
+      <span class="quick-icon">⌘</span><span><strong>Coding assistant</strong><small>Build with code</small></span>
+    </button>
+  </div>
+
+  <div class="section-head"><h3>Discover Tools</h3><button class="link-btn" onclick="showPage('tools')">View all →</button></div>
+  <div class="quick-grid">
+    <button class="quick" onclick="showPage('create')"><span class="quick-icon">🎨</span><span><strong>Image Studio</strong><small>Create visuals</small></span></button>
+    <button class="quick" onclick="showPage('live')"><span class="quick-icon">🎙</span><span><strong>Live Mode</strong><small>Talk with SARA</small></span></button>
+  </div>
+</section>
+
+<!-- CHAT -->
+<section id="chat" class="screen chat-screen">
+  <header class="chat-top">
+    <button class="icon-btn" onclick="showPage('home')">‹</button>
+    <div class="chat-title">SARA AI <small id="chatStatus">Your assistant</small></div>
+    <div class="row">
+      <button class="icon-btn" onclick="showPage('tools')">⌘</button>
+      <button class="icon-btn" onclick="clearChat()">⋯</button>
+    </div>
+  </header>
+
+  <div id="chatWelcome" class="chat-welcome">
+    <div class="mini-orb"></div>
+    <h2>How can I help you?</h2>
+    <p class="small">Ask a question, share an idea or start building.</p>
+    <div class="suggestions">
+      <button class="suggestion" onclick="ask('Explain artificial intelligence simply.')">📚 Explain a topic</button>
+      <button class="suggestion" onclick="ask('Help me create a website.')">🌐 Build a website</button>
+      <button class="suggestion" onclick="ask('Give me a creative invention idea.')">💡 Creative ideas</button>
+      <button class="suggestion" onclick="ask('Help me debug my code.')">⌘ Debug code</button>
+    </div>
+  </div>
+  <div id="messages" class="messages"></div>
+
+  <div class="composer">
+    <textarea id="chatInput" rows="1" placeholder="Message SARA..."></textarea>
+    <div class="composer-bottom">
+      <div class="composer-tools">
+        <button onclick="pickAttachment()">＋</button>
+        <button onclick="voiceTyping()">🎙</button>
+        <button onclick="showPage('tools')">⌘</button>
+      </div>
+      <button class="send-btn" onclick="sendChat()">➤</button>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE -->
+<section id="live" class="screen live-screen">
+  <header class="topbar">
+    <button class="icon-btn" onclick="showPage('home')">‹</button>
+    <div class="chat-title">SARA LIVE</div>
+    <button class="icon-btn" onclick="showPage('settings')">⚙</button>
+  </header>
+  <div class="live-center">
+    <div class="orb-stage" id="liveOrb">
+      <div class="orb-halo"></div><div class="orb-ring"></div><div class="orb-core"></div>
+    </div>
+    <div class="live-status" id="liveStatus">Ready to connect</div>
+    <div class="live-transcript" id="liveTranscript">Tap the microphone to start talking with SARA.</div>
+  </div>
+  <div class="live-controls">
+    <button class="live-side" onclick="toggleMute()">⌁</button>
+    <button class="live-main" id="liveButton" onclick="toggleLive()">🎙</button>
+    <button class="live-side" onclick="stopLive()">■</button>
+  </div>
+  <p class="live-note">Live voice requires microphone permission and a connected Android Voice Agent. The orb shows voice-service status when connected.</p>
+</section>
+
+<!-- TOOLS -->
+<section id="tools" class="screen">
+  <header class="topbar">
+    <button class="icon-btn" onclick="showPage('home')">‹</button>
+    <div class="chat-title">SARA TOOLS</div>
+    <button class="icon-btn" onclick="showPage('settings')">⚙</button>
+  </header>
+  <h2>What would you like to do?</h2>
+  <p class="small">Your creative and productivity workspace.</p>
+  <div class="tool-list">
+    <button class="tool-card" onclick="ask('Research this topic and give me reliable sources: ')"><div class="symbol">⌕</div><strong>Deep Research</strong><small>Explore information</small></button>
+    <button class="tool-card" onclick="showPage('create')"><div class="symbol">🎨</div><strong>Image Studio</strong><small>Create images</small></button>
+    <button class="tool-card" onclick="pickAttachment()"><div class="symbol">📎</div><strong>Attach File</strong><small>Choose a document</small></button>
+    <button class="tool-card" onclick="ask('Help me manage reminders: ')"><div class="symbol">⏰</div><strong>Reminders</strong><small>Plan your day</small></button>
+    <button class="tool-card" onclick="ask('Help me understand my phone settings: ')"><div class="symbol">📲</div><strong>Phone Tools</strong><small>Android assistance</small></button>
+  </div>
+</section>
+
+<!-- IMAGE STUDIO -->
+<section id="create" class="screen">
+  <header class="topbar">
+    <button class="icon-btn" onclick="showPage('home')">‹</button>
+    <div class="chat-title">IMAGE STUDIO</div>
+    <span class="pill">CREATE</span>
+  </header>
+  <h2>Imagine it. Create it.</h2>
+  <p class="small">Describe your idea and choose a visual style.</p>
+  <div class="field-label">IMAGE PROMPT</div>
+  <textarea id="imagePrompt" class="field prompt-area" placeholder="A futuristic AI city with glowing blue architecture..."></textarea>
+  <div class="field-label">IMAGE SIZE</div>
+  <div class="option-row" id="sizes">
+    <button class="option active" onclick="chooseOption(this,'sizes')">Square</button>
+    <button class="option" onclick="chooseOption(this,'sizes')">Portrait</button>
+    <button class="option" onclick="chooseOption(this,'sizes')">Landscape</button>
+  </div>
+  <div class="field-label">ART STYLE</div>
+  <div class="option-row" id="styles">
+    <button class="option active" onclick="chooseOption(this,'styles')">Realistic</button>
+    <button class="option" onclick="chooseOption(this,'styles')">Anime</button>
+    <button class="option" onclick="chooseOption(this,'styles')">3D</button>
+    <button class="option" onclick="chooseOption(this,'styles')">Cinematic</button>
+  </div>
+  <button class="primary wide" onclick="generateImage()">✦ Generate Image</button>
+  <div class="card" style="margin-top:16px;min-height:170px;display:grid;place-items:center;text-align:center">
+    <div id="imageResult" class="small">Your image preview will appear here.</div>
+  </div>
+</section>
+
+<!-- PROFILE -->
+<section id="profile" class="screen">
+  <header class="topbar">
+    <button class="icon-btn" onclick="showPage('home')">‹</button>
+    <div class="chat-title">YOUR PROFILE</div>
+    <button class="icon-btn" onclick="showPage('settings')">⚙</button>
+  </header>
+  <div class="card profile-head">
+    <div class="avatar">A</div><h2>Ansh Boss</h2>
+    <p class="small">Large Technology Workspace</p>
+    <span class="pill">Guest Session</span>
+  </div>
+  <div class="section-head"><h3>Account & Preferences</h3></div>
+  <div class="card">
+    <div class="setting-row"><span>⚙ Settings</span><button class="secondary" onclick="showPage('settings')">Open</button></div>
+    <div class="setting-row"><span>⌘ SARA Tools</span><button class="secondary" onclick="showPage('tools')">Open</button></div>
+    <div class="setting-row"><span>🎙 Live Mode</span><button class="secondary" onclick="showPage('live')">Open</button></div>
+    <div class="setting-row"><span>About Large Technology</span><span class="muted">v2.0 UI</span></div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section id="settings" class="screen">
+  <header class="topbar">
+    <button class="icon-btn" onclick="showPage('profile')">‹</button>
+    <div class="chat-title">SETTINGS</div>
+    <button class="icon-btn" onclick="refreshSettings()">↻</button>
+  </header>
+
+  <div class="card settings-card">
+    <h3>🤖 AI Provider</h3>
+    <p>Provider configuration requires a secure native Android key-storage implementation.</p>
+    <div class="field-label">PROVIDER</div>
+    <select class="field" id="provider">
+      <option value="openai">OpenAI</option><option value="gemini">Google Gemini</option>
+      <option value="groq">Groq</option><option value="deepseek">DeepSeek</option>
+      <option value="claude">Claude</option><option value="openrouter">OpenRouter</option>
+    </select>
+    <div class="field-label">API KEY</div>
+    <input class="field" id="providerKey" type="password" placeholder="Enter provider API key">
+    <button class="primary wide" onclick="saveProvider()">Save Provider Key</button>
+    <div class="status-note" id="providerStatus">Provider connection not checked.</div>
+  </div>
+
+  <div class="card settings-card">
+    <h3>🎙 ElevenLabs Voice</h3>
+    <p>Voice output can use the native voice service when configured.</p>
+    <div class="field-label">ELEVENLABS API KEY</div>
+    <input class="field" id="elevenKey" type="password" placeholder="Enter ElevenLabs API key">
+    <div class="field-label">VOICE ID</div>
+    <input class="field" id="voiceId" class="field" placeholder="Enter voice ID">
+    <button class="primary wide" onclick="saveVoiceSettings()">Save Voice Settings</button>
+    <div class="status-note" id="voiceStatus">Voice settings not checked.</div>
+  </div>
+
+  <div class="card settings-card">
+    <h3>⚙ Assistant Preferences</h3>
+    <div class="setting-row"><span>Automatic voice replies</span><input class="toggle" type="checkbox" id="autoSpeak" onchange="savePreference('autoSpeak',this.checked)"></div>
+    <div class="setting-row"><span>Research mode</span><input class="toggle" type="checkbox" id="researchMode" onchange="savePreference('researchMode',this.checked)"></div>
+    <div class="setting-row"><span>Hindi interface preference</span><input class="toggle" type="checkbox" id="hindiMode" onchange="savePreference('hindiMode',this.checked)"></div>
+    <div class="status-note" id="preferenceStatus">Preferences are stored locally in this WebView until native storage is connected.</div>
+  </div>
+
+  <div class="card settings-card">
+    <h3>About SARA</h3>
+    <div class="setting-row"><span>Product</span><strong>SARA AI</strong></div>
+    <div class="setting-row"><span>Company</span><strong>Large Technology</strong></div>
+    <div class="setting-row"><span>Founder</span><strong>Ansh Shiva</strong></div>
+    <div class="setting-row"><span>Interface</span><strong>Version 2.0</strong></div>
+  </div>
+</section>
+
+<!-- BOTTOM NAVIGATION -->
+<nav class="bottom-nav" id="bottomNav">
+  <button class="nav-item active" data-target="home" onclick="showPage('home')"><i>⌂</i><span>Home</span></button>
+  <button class="nav-item" data-target="chat" onclick="showPage('chat')"><i>▤</i><span>Chat</span></button>
+  <button class="nav-item" data-target="live" onclick="showPage('live')"><i>◉</i><span>Live</span></button>
+  <button class="nav-item" data-target="tools" onclick="showPage('tools')"><i>⌘</i><span>Tools</span></button>
+  <button class="nav-item" data-target="profile" onclick="showPage('profile')"><i>♙</i><span>Profile</span></button>
+</nav>
+
+<div id="toast" class="toast hidden"></div>
+</div>
+
+<!-- SARA HLM add-on: original screens are kept; this only adds features and polish -->
+<style>
+body{background:#05060f}
+#app:before{content:"";position:absolute;width:340px;height:340px;right:-160px;top:-90px;border-radius:50%;
+  background:radial-gradient(circle,#c04cff33,transparent 70%);animation:drift 9s ease-in-out infinite alternate;pointer-events:none}
+@keyframes drift{to{transform:translate(-130px,120px) scale(1.25)}}
+.screen{animation:enter .32s ease}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}}
+.card,.quick,.tool-card,.home-compose,.composer{border-color:#8f7bff3d;box-shadow:0 10px 30px #0006,inset 0 1px 0 #ffffff12}
+.quick:active,.tool-card:active,.primary:active,.send-btn:active{transform:scale(.96)}
+.primary,.send-btn,.home-compose button,.message.user{background:linear-gradient(115deg,#3d7bff,#9b4dff 55%,#ff4fa3)}
+.bottom-nav{border-radius:24px 24px 0 0;box-shadow:0 -8px 30px #7b4dff22}
+.nav-item.active{color:#e0a6ff}
+.brand-mark{background:none;box-shadow:none}
+.brand-mark svg{width:38px;height:38px;filter:drop-shadow(0 0 9px #9b6bff)}
+#splash{position:absolute;inset:0;z-index:50;background:#05060f;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;font-weight:800;letter-spacing:5px;animation:bye .5s 1.6s forwards}
+#splash svg{width:130px;height:130px;filter:drop-shadow(0 0 30px #9b4dff);animation:pop .9s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+@keyframes bye{to{opacity:0;visibility:hidden}}
+.chat-screen{padding-bottom:235px}
+.modes{display:flex;gap:6px;margin-bottom:6px}
+.modes button{flex:1;padding:6px 0;border-radius:10px;background:#ffffff0b;font-size:11px;color:#bdc9e6}
+.modes button.on{background:linear-gradient(115deg,#3d7bff,#9b4dff);color:#fff}
+.message.sara{max-width:100%;white-space:normal;user-select:text}
+.message pre{background:#05080f;border:1px solid #ffffff1c;border-radius:10px;padding:10px;overflow:auto;
+  font:11px/1.5 monospace;white-space:pre;max-height:260px;margin:8px 0 6px}
+.message code{font-family:monospace;color:#9fe8ff}
+.message img,.message video{width:100%;border-radius:12px;margin-top:6px}
+.message iframe{width:100%;height:300px;border:0;border-radius:10px;background:#fff;margin-top:6px}
+.tool-btn{padding:7px 12px;border-radius:9px;background:#ffffff14;font-size:11px;margin-right:6px}
+</style>
+<script src="./app.js"></script>
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>

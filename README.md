@@ -1,10 +1,11 @@
-<p align="center"><img src="logo.png" width="120" alt="SARA HLM"></p>
-
 # SARA HLM
 
-AI assistant by **Large Technology**.
+Android AI assistant by Large Technology: chat with live project preview, image and video, live voice, Wake Mode phone control and 1 GB cloud storage.
 
-## Install on Android
-Open [Releases](../../releases/latest), download **SARA-HLM.apk**, open it and allow installation.
+Download: https://github.com/technologylarge4-lgtm/Sara-hlm-/releases/latest/download/SARA-HLM.apk
 
-Owner setup: see [SETUP_HI.md](SETUP_HI.md).
+- `index.html`, `public/app.js`: screens and chat
+- `src/main.ts`: sign-in, Wake Mode, live voice, preview, cloud
+- `android/`: native app
+
+Server setup (Google sign-in, keys, LLM gateway): see `SETUP_HI.md`.

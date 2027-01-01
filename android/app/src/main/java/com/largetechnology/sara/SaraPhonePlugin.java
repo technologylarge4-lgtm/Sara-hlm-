@@ -103,6 +103,47 @@ public class SaraPhonePlugin extends Plugin {
         call.resolve();
     }
 
+    private android.speech.tts.TextToSpeech tts;
+
+    @PluginMethod
+    public void openBattery(PluginCall call) {
+        open(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void pauseWake(PluginCall call) {
+        SaraWakeService.paused = Boolean.TRUE.equals(call.getBoolean("paused", false));
+        call.resolve();
+    }
+
+    /** Speaks with the phone's own voice and resolves when it has finished. */
+    @PluginMethod
+    public void say(PluginCall call) {
+        if (tts != null) tts.shutdown();
+        tts = new android.speech.tts.TextToSpeech(getContext(), status -> {
+            if (status != android.speech.tts.TextToSpeech.SUCCESS) {
+                call.reject("Voice output is not available on this phone.");
+                return;
+            }
+            tts.setLanguage(new java.util.Locale("hi", "IN"));
+            tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { call.resolve(); }
+                @Override public void onError(String id) { call.resolve(); }
+                @Override public void onStop(String id, boolean interrupted) { call.resolve(); }
+            });
+            String text = call.getString("text", "");
+            tts.speak(text.substring(0, Math.min(text.length(), 3500)), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "sara");
+        });
+    }
+
+    @PluginMethod
+    public void shutUp(PluginCall call) {
+        if (tts != null) tts.stop();
+        call.resolve();
+    }
+
     /** Full screen control: needs the user to switch on the SARA accessibility service. */
     @PluginMethod
     public void control(PluginCall call) {

@@ -52,6 +52,7 @@ public class SaraControlService extends AccessibilityService {
     private volatile Thread worker;
     private LinearLayout panel;
     private TextView status;
+    private ArcView arc;
     private LinearLayout choices;
 
     @Override protected void onServiceConnected() { instance = this; }
@@ -62,13 +63,35 @@ public class SaraControlService extends AccessibilityService {
     boolean busy() { return worker != null; }
 
     void popup(String text) {
+        wakeScreen();
         showPanel();
         show(text);
     }
 
+    /** Lights the screen so the popup is visible. */
+    @SuppressWarnings("deprecation")
+    void wakeScreen() {
+        android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        power.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "sara:popup").acquire(10000);
+    }
+
+    private void arcSize(int dp) {
+        if (arc == null) return;
+        int px = Math.round(dp * getResources().getDisplayMetrics().density);
+        arc.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px));
+    }
+
     synchronized void start(String goal, String url, String token, String apiKey) {
         stop();
+        wakeScreen();
         showPanel();
+        // Commands never run on a locked phone: anyone nearby could say "Sara".
+        if (getSystemService(android.app.KeyguardManager.class).isKeyguardLocked()) {
+            show("SARA: पहले फ़ोन unlock करें, फिर दोबारा बोलें।");
+            main.postDelayed(this::hidePanel, 6000);
+            return;
+        }
+        main.post(() -> arcSize(64)); // smaller while working, so it covers less of the screen
         worker = new Thread(() -> loop(goal, url, token, apiKey));
         worker.start();
     }
@@ -274,7 +297,12 @@ public class SaraControlService extends AccessibilityService {
             hidePanel();
             panel = new LinearLayout(this);
             panel.setOrientation(LinearLayout.VERTICAL);
-            panel.setBackgroundColor(Color.argb(230, 7, 11, 20));
+            android.graphics.drawable.GradientDrawable glass = new android.graphics.drawable.GradientDrawable();
+            glass.setColor(Color.argb(232, 12, 16, 40));
+            glass.setCornerRadius(48);
+            glass.setStroke(2, 0x66FFFFFF);
+            panel.setBackground(glass);
+            arc = new ArcView(this);
             panel.setPadding(24, 16, 24, 16);
             status = new TextView(this);
             status.setTextColor(Color.WHITE);
@@ -283,6 +311,9 @@ public class SaraControlService extends AccessibilityService {
             Button stop = new Button(this);
             stop.setText("STOP SARA");
             stop.setOnClickListener(v -> stop());
+            panel.addView(arc);
+            arcSize(170);
+            status.setGravity(Gravity.CENTER);
             panel.addView(status);
             panel.addView(choices);
             panel.addView(stop);
