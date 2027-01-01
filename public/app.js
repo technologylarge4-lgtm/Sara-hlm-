@@ -301,14 +301,6 @@ function render(body,text){
     if(i%2){
       const nl=part.indexOf("\n"),lang=part.slice(0,nl<0?0:nl).trim().toLowerCase(),code=part.slice(nl+1);
       const pre=document.createElement("pre");pre.textContent=code;body.append(pre,button("Copy code",()=>copyText(code)));
-      if(lang==="html"||/<!doctype html|<html/i.test(code)){
-        let frame=null;
-        body.append(button("▶ Preview",()=>{
-          if(frame){frame.remove();frame=null;return;}
-          frame=document.createElement("iframe");frame.setAttribute("sandbox","allow-scripts");
-          frame.srcdoc=code;body.append(frame);
-        }));
-      }
     }else if(part.trim()){
       const d=document.createElement("div");
       d.innerHTML=esc(part.trim()).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`\n]+)`/g,"<code>$1</code>")
