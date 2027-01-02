@@ -374,3 +374,21 @@ initVideo({
   key: KEY,
   token: () => w.sbToken(),
 });
+
+/* Cards lean towards the finger, for depth. */
+const CARDS = '.quick,.tool-card,.card,.suggestion';
+document.addEventListener('pointerdown', (e) => {
+  const card = (e.target as HTMLElement).closest<HTMLElement>(CARDS);
+  if (!card || (e.target as HTMLElement).matches('input,textarea,select')) return;
+  const r = card.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5;
+  const y = (e.clientY - r.top) / r.height - 0.5;
+  card.style.transform = `perspective(600px) rotateX(${-y * 12}deg) rotateY(${x * 12}deg) scale(.97)`;
+  const release = () => {
+    card.style.transform = '';
+    removeEventListener('pointerup', release);
+    removeEventListener('pointercancel', release);
+  };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+});

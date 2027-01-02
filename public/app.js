@@ -27,7 +27,22 @@ function setOrbState(state, label) {
   if (state) { $("homeOrb").classList.add(state); $("liveOrb").classList.add(state); }
   $("homeOrbLabel").textContent = label || "SARA IS READY";
 }
-function scrollChat() { const c = $("chat"); c.scrollTop = c.scrollHeight; }
+function scrollChat() { const c = $("messages"); c.scrollTop = c.scrollHeight; }
+/* Large Cody: the coding, design and video workspace. */
+const CODY = "You are Large Cody, the senior engineering and design agent inside SARA HLM by Large Technology. " +
+  "You write production quality code in any language, debug, plan architecture, and design graphics (logos, posters, UI) as SVG, canvas or HTML. " +
+  "Reply in the user's language. Think about what the user really wants, then deliver complete working work, never placeholders or 'rest of the code here'. " +
+  "For anything visual or interactive give ONE complete self-contained mobile friendly HTML file in an html block with polished modern design and animation; the app previews it live. " +
+  "For other languages give complete files in fenced blocks with file names. You cannot run code or compile an APK, so never say you did.";
+let cody = pref("cody");
+function setMode(on) {
+  cody = !!on;
+  try { localStorage.setItem("sara_cody", String(cody)); } catch (e) {}
+  $("modeChat").classList.toggle("on", !cody); $("modeCody").classList.toggle("on", cody);
+  $("chat").classList.toggle("cody", cody);
+  document.querySelector("#chat .chat-title").firstChild.textContent = cody ? "LARGE CODY " : "SARA AI ";
+  $("chatInput").placeholder = cody ? "कोड, design या video का idea लिखें..." : "Message SARA...";
+}
 function ask(text) { showPage("chat"); $("chatWelcome").classList.add("hidden"); $("chatInput").value = text; $("chatInput").focus(); }
 
 /* All model text is escaped before any formatting is added. */
@@ -41,7 +56,10 @@ function render(body, text) {
   text.split("```").forEach((part, i) => {
     if (i % 2) {
       const code = part.slice(part.indexOf("\n") + 1);
-      const pre = document.createElement("pre"); pre.textContent = code; body.append(pre, button("Copy code", () => copyText(code)));
+      const pre = document.createElement("pre"); pre.textContent = code;
+      const head = document.createElement("div"); head.className = "codehead";
+      const lang = document.createElement("span"); lang.textContent = part.slice(0, Math.max(0, part.indexOf("\n"))).trim() || "code";
+      head.append(lang, button("Copy code", () => copyText(code))); body.append(head, pre);
     } else if (part.trim()) {
       const d = document.createElement("div");
       d.innerHTML = esc(part.trim()).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`\n]+)`/g, "<code>$1</code>")
@@ -80,23 +98,38 @@ async function saraCall(body) {
   return r;
 }
 async function askModel() {
-  const system = SYSTEM + (pref("hindiMode") ? " Always reply in Hindi." : "");
-  const messages = [{ role: "system", content: system }].concat(history.slice(-20).map((t) => ({ role: t.role, content: t.text.slice(0, 20000) })));
+  const system = (cody ? CODY : SYSTEM) + (pref("hindiMode") ? " Always reply in Hindi." : "");
+  const messages = [{ role: "system", content: system }].concat(history.slice(-20).map((t) => ({ role: t.role, content: t.text.slice(0, 50000) })));
   while (messages.length > 2 && JSON.stringify(messages).length > 100000) messages.splice(1, 1);
-  const d = await (await saraCall({ task: "chat", max_tokens: 16384, grounding: pref("researchMode"), messages })).json();
+  const request = { task: "chat", max_tokens: cody ? 32768 : 16384, quality: cody ? "high" : "fast", grounding: pref("researchMode") };
+  const d = await (await saraCall({ ...request, messages })).json();
+  let answer = d.answer || "";
+  // A long program can be cut off mid file: ask for the rest and join it.
+  for (let i = 0; cody && i < 3 && (answer.split("```").length % 2 === 0); i++) {
+    const more = await (await saraCall({ ...request, grounding: false, messages: messages.concat(
+      { role: "assistant", content: answer.slice(-40000) },
+      { role: "user", content: "Your reply was cut off. Continue from the exact next character. Do not repeat anything and do not open a new code fence." }) })).json();
+    if (!more.answer) break;
+    answer += more.answer.replace(/^\s*```[a-z]*\n/i, "");
+  }
   const sources = (d.sources || []).slice(0, 5).map((s) => "\n- " + s.title + ": " + s.uri).join("");
-  return (d.answer || "") + (sources ? "\n\nSources:" + sources : "");
+  return answer + (sources ? "\n\nSources:" + sources : "");
 }
 function setBusy(on) {
   busy = on; setOrbState(on ? "thinking" : "", on ? "SARA IS THINKING" : "SARA IS READY");
   $("chatStatus").textContent = on ? "Thinking..." : "Your assistant";
+  const old = $("typing"); if (old) old.remove();
+  if (on) {
+    const t = document.createElement("div"); t.id = "typing"; t.className = "typing"; t.innerHTML = "<i></i><i></i><i></i>";
+    $("messages").appendChild(t); scrollChat();
+  }
 }
 /* One entry point for chat, code, image and video. */
 async function sendMessage(text) {
   showPage("chat"); $("chatWelcome").classList.add("hidden");
   if (busy) { toast("पिछला जवाब आ रहा है, थोड़ा रुकें।"); $("chatInput").value = text; return; }
   addMessage(text, "user");
-  const making = /(bana|generate|बना|create)/i.test(text) && !/(website|web ?site|app|game|software|code|वेबसाइट|ऐप)/i.test(text);
+  const making = /(bana|generate|बना|create|build|make)/i.test(text) && !/(how |kaise|कैसे|website|web ?site|app|game|software|code|वेबसाइट|ऐप)/i.test(text);
   if (making && /(video|वीडियो)/i.test(text)) return makeVideo(text);
   if (making && /(image|photo|picture|फोटो|इमेज)/i.test(text)) return makeImage(text);
   const mine = session;
@@ -197,6 +230,7 @@ function savePreference(name, value) {
 $("homeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendHome(); } });
 $("chatInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
 (function () {
+  setMode(cody);
   ["autoSpeak", "researchMode", "hindiMode"].forEach((id) => { $(id).checked = pref(id); });
   autoSpeak = pref("autoSpeak");
   try { Object.keys(localStorage).filter((k) => /^sara_(key_|provider|model_|voice)/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
@@ -205,5 +239,5 @@ $("chatInput").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.
   document.querySelector(".brand div:last-child").firstChild.textContent = " SARA HLM ";
   const splash = document.createElement("div"); splash.id = "splash"; splash.innerHTML = LOGO + "<div>SARA HLM</div>"; $("app").appendChild(splash);
   setTimeout(() => splash.remove(), 2300);
-  document.querySelector(".mini-orb").outerHTML = '<div style="width:96px;margin:0 auto 14px;filter:drop-shadow(0 0 18px #9b4dff)">' + LOGO + "</div>";
+  document.querySelector(".mini-orb").outerHTML = '<div style="width:96px;margin:0 auto 14px;filter:drop-shadow(0 0 18px #9b4dff)">' + LOGO.replace(/\blg\b/g, "lg2") + "</div>";
 })();

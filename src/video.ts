@@ -41,7 +41,7 @@ const color = (v: unknown, fallback: string) => (typeof v === 'string' && /^#[0-
 
 export function readStoryboard(answer: string): Scene[] {
   const json = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1));
-  const scenes: Scene[] = (json.scenes ?? []).slice(0, 12).map((s: any) => ({
+  const scenes: Scene[] = (json.scenes ?? []).slice(0, 40).map((s: any) => ({
     text: String(s.text ?? '').slice(0, 120),
     subtitle: String(s.subtitle ?? '').slice(0, 200),
     narration: String(s.narration ?? '').slice(0, 300),
@@ -50,6 +50,8 @@ export function readStoryboard(answer: string): Scene[] {
     motion: String(s.motion ?? 'zoom'),
     seconds: Math.max(2, Math.min(Number(s.seconds) || 4, 10)),
   }));
+  const total = scenes.reduce((n, s) => n + s.seconds, 0);
+  if (total > 180) scenes.forEach((s) => (s.seconds *= 180 / total));
   if (!scenes.length) throw new Error('Storyboard नहीं बन पाया, दोबारा कोशिश करें।');
   return scenes;
 }
@@ -58,10 +60,11 @@ async function storyboard(idea: string, photos: number, ownVoice: boolean) {
   const system = 'You are a video director. Turn the idea into a short video storyboard. Reply with JSON only: ' +
     '{"scenes":[{"text":"big headline, max 6 words","subtitle":"one short line","narration":"what the voice says in this scene, 1 sentence",' +
     '"colors":["#rrggbb","#rrggbb"],"emoji":"one emoji","motion":"zoom|slide|rise|pop","seconds":4}]}. ' +
-    'Use the language of the idea (Hindi in Devanagari). 4 to 8 scenes, dark rich background colors. Follow the user\'s wishes about length, mood and content.' +
+    'Use the language of the idea (Hindi in Devanagari). Dark rich background colors. Follow the user\'s wishes about length, mood and content: ' +
+    'if a length is asked, the seconds of all scenes add up to it (up to 180, up to 40 scenes); otherwise 5 to 8 scenes.' +
     (photos ? ` The user added ${photos} photo(s); they are shown in order, so write scenes that fit them.` : '') +
     (ownVoice ? ' The user supplies their own audio.' : '');
-  const d = await call('sara-ai', {task: 'chat', max_tokens: 4096, messages: [{role: 'system', content: system}, {role: 'user', content: idea}]});
+  const d = await call('sara-ai', {task: 'chat', max_tokens: 12000, quality: 'high', messages: [{role: 'system', content: system}, {role: 'user', content: idea}]});
   return readStoryboard(d.answer);
 }
 
@@ -163,7 +166,7 @@ async function record(canvas: HTMLCanvasElement, audio: AudioContext, scenes: Sc
   const type = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']
     .find((t) => MediaRecorder.isTypeSupported(t));
   if (!type) throw new Error('इस फ़ोन का WebView video record नहीं कर सकता। Android System WebView update करें।');
-  const recorder = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: 4_000_000});
+  const recorder = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: scenes.reduce((n, s) => n + s.seconds, 0) > 60 ? 2_500_000 : 4_000_000});
   const parts: Blob[] = [];
   recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
   const stopped = new Promise<void>((done) => (recorder.onstop = () => done()));
@@ -212,12 +215,18 @@ async function save(blob: Blob) {
     a.click();
     return;
   }
-  const data = await new Promise<string>((done) => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result).split(',')[1]);
-    reader.readAsDataURL(blob);
-  });
-  const file = await Filesystem.writeFile({path: name, data, directory: Directory.Cache});
+  // Written in pieces: a long video is too big to pass to Android in one go.
+  const STEP = 1024 * 1024;
+  let file = {uri: ''};
+  for (let at = 0; at < blob.size; at += STEP) {
+    const data = await new Promise<string>((done) => {
+      const reader = new FileReader();
+      reader.onload = () => done(String(reader.result).split(',')[1]);
+      reader.readAsDataURL(blob.slice(at, at + STEP));
+    });
+    if (at === 0) file = await Filesystem.writeFile({path: name, data, directory: Directory.Cache});
+    else await Filesystem.appendFile({path: name, data, directory: Directory.Cache});
+  }
   await Share.share({title: 'SARA video', files: [file.uri]}).catch(() => {});
 }
 
@@ -232,6 +241,8 @@ export async function makeVideo(idea: string, options: Options, body: HTMLElemen
   body.textContent = '';
   body.append(status, canvas);
   const audio = new AudioContext();
+  // Keeps the screen on: drawing stops if it sleeps.
+  const awake = await (navigator as any).wakeLock?.request('screen').catch(() => null);
   try {
     await audio.resume();
     note('आपका idea समझ रही हूँ...');
@@ -241,8 +252,8 @@ export async function makeVideo(idea: string, options: Options, body: HTMLElemen
     const sounds: (AudioBuffer | undefined)[] = [];
     let silent = false;
     if (own) {
-      // Fit the scenes to the length of the user's audio (at most two minutes).
-      const factor = Math.min(own.duration, 120) / scenes.reduce((n, s) => n + s.seconds, 0);
+      // Fit the scenes to the length of the user's audio (at most three minutes).
+      const factor = Math.min(own.duration, 180) / scenes.reduce((n, s) => n + s.seconds, 0);
       scenes.forEach((s) => (s.seconds *= factor));
     } else {
       note('आवाज़ तैयार कर रही हूँ...');
@@ -270,6 +281,7 @@ export async function makeVideo(idea: string, options: Options, body: HTMLElemen
     canvas.replaceWith(video, button);
   } finally {
     making = false;
+    void awake?.release();
     void audio.close();
   }
 }
