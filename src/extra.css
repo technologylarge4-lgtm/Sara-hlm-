@@ -25,3 +25,6 @@
 .upload{display:block;text-align:center;margin:10px 0}
 .file{display:flex;gap:6px;align-items:center;margin-top:8px;padding:12px}
 .file span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+
+.help{overflow:auto;padding:24px;background:#0b1022;line-height:1.7;font-size:14px}.help li{margin-bottom:10px}.help button{margin-top:10px;flex-shrink:0}
+.vfile{display:block;margin:6px 0 12px;font-size:12px}

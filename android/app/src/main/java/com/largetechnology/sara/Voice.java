@@ -21,6 +21,8 @@ import org.json.JSONObject;
 /** SARA's voice: the server's natural voice when it is set up, otherwise the phone's own. */
 final class Voice {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    /** True only while sound is actually coming out, so the microphone can ignore it. */
+    static volatile boolean playing;
     private static MediaPlayer player;
     private static TextToSpeech tts;
     private static Runnable pending;
@@ -86,6 +88,7 @@ final class Voice {
             player.setOnCompletionListener(p -> finish(mine));
             player.prepare();
             player.start();
+            playing = true;
         } catch (Exception e) {
             file.delete();
             phone(c, words, mine);
@@ -101,6 +104,7 @@ final class Voice {
                 @Override public void onDone(String id) { MAIN.post(() -> finish(mine)); }
                 @Override public void onError(String id) { MAIN.post(() -> finish(mine)); }
             });
+            playing = true;
             tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "sara");
         };
         if (tts != null) {
@@ -115,6 +119,7 @@ final class Voice {
 
     private static void finish(int mine) {
         if (mine != turn) return;
+        playing = false;
         Runnable done = pending;
         pending = null;
         if (done != null) done.run();
@@ -124,6 +129,7 @@ final class Voice {
         if (player != null) player.release();
         player = null;
         if (tts != null) tts.stop();
+        playing = false;
         finish(turn);
         turn++;
     }

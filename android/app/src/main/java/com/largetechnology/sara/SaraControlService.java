@@ -52,7 +52,7 @@ public class SaraControlService extends AccessibilityService {
     private volatile Thread worker;
     private LinearLayout panel;
     private TextView status;
-    private ArcView arc;
+    private TeddyView arc;
     private LinearLayout choices;
 
     @Override protected void onServiceConnected() { instance = this; }
@@ -99,7 +99,7 @@ public class SaraControlService extends AccessibilityService {
             main.postDelayed(this::hidePanel, 6000);
             return;
         }
-        main.post(() -> arcSize(64)); // smaller while working, so it covers less of the screen
+        main.post(() -> arcSize(76)); // smaller while working, so it covers less of the screen
         worker = new Thread(() -> loop(goal, url, token, apiKey));
         worker.start();
     }
@@ -320,7 +320,7 @@ public class SaraControlService extends AccessibilityService {
             glass.setCornerRadius(48);
             glass.setStroke(2, 0x66FFFFFF);
             panel.setBackground(glass);
-            arc = new ArcView(this);
+            arc = new TeddyView(this);
             panel.setPadding(24, 16, 24, 16);
             status = new TextView(this);
             status.setTextColor(Color.WHITE);

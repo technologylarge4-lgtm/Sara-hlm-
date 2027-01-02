@@ -1,0 +1,53 @@
+name: Test SARA HLM on an Android emulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['sara-hlm-*']
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --legacy-peer-deps
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Add the wake-word model and a spoken test clip
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/model.zip" https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip
+          mkdir -p android/app/src/main/assets android/app/src/androidTest/assets
+          unzip -q "$RUNNER_TEMP/model.zip" -d android/app/src/main/assets
+          mv android/app/src/main/assets/vosk-model-small-hi-0.22 android/app/src/main/assets/model-hi
+          echo hi-0.22 > android/app/src/main/assets/model-hi/uuid
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng sox
+          espeak-ng -v hi -s 130 -w "$RUNNER_TEMP/s.wav" "सारा"
+          sox "$RUNNER_TEMP/s.wav" -r 16000 -c 1 -b 16 android/app/src/androidTest/assets/sara.wav pad 0.5 1
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: cd android && chmod +x gradlew && ./gradlew connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            android/app/build/outputs/connected_android_test_additional_output
+            android/app/build/reports/androidTests

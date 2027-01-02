@@ -1,3 +1,4 @@
+import {initVideo} from './video';
 /** Adds sign-in, Wake Mode, live voice, project preview and SARA Cloud on top of public/app.js. */
 import {App as NativeApp} from '@capacitor/app';
 import {Browser} from '@capacitor/browser';
@@ -18,6 +19,7 @@ const SaraPhone = registerPlugin<{
   setWake(o: {enabled: boolean; token?: string; url?: string; apiKey?: string}): Promise<void>;
   pauseWake(o: {paused: boolean}): Promise<void>;
   listen(): Promise<{text: string}>;
+  openAppInfo(): Promise<void>;
   say(o: {text: string; url?: string; token?: string; apiKey?: string}): Promise<void>;
   shutUp(): Promise<void>;
 }>('SaraPhone');
@@ -169,8 +171,7 @@ wake.onclick = async () => {
     } else {
       if (!session) return showAuth(true);
       if (!access) {
-        w.toast("Accessibility में 'SARA HLM' on करें, फिर दोबारा दबाएँ।");
-        return await SaraPhone.openAccessibility();
+        return accessHelp();
       }
       if (!confirm('Wake Mode में mic सुनता रहेगा और काम करते समय स्क्रीन का text AI server पर जाएगा। चालू करें?')) return;
       // A separate token that only works for phone control and can be revoked.
@@ -185,7 +186,24 @@ wake.onclick = async () => {
   }
   await refreshWake();
 };
-$('accessBtn').onclick = () => native && void SaraPhone.openAccessibility();
+function accessHelp() {
+  const view = el(`<div class="full help"><h3>Accessibility चालू करें</h3>
+    <p><b>Android 13 या नया फ़ोन:</b> फ़ाइल से install की गई app को फ़ोन पहले रोकता है।</p>
+    <ol><li>नीचे "Accessibility खोलें" दबाकर SARA HLM को एक बार on करने की कोशिश करें। "Restricted setting" लिखा आए तो OK दबाकर वापस आएँ।</li>
+    <li>"App info खोलें" दबाएँ → ऊपर ⋮ → <b>Allow restricted settings</b> → अपना PIN डालें।</li>
+    <li>फिर "Accessibility खोलें" → SARA HLM → On.</li></ol>
+    <button class="primary wide" data-a="acc">Accessibility खोलें</button>
+    <button class="secondary wide" data-a="info">App info खोलें</button>
+    <button class="secondary wide" data-a="x">बंद करें</button></div>`);
+  view.onclick = (e) => {
+    const action = (e.target as HTMLElement).dataset.a;
+    if (action === 'acc') void SaraPhone.openAccessibility();
+    if (action === 'info') void SaraPhone.openAppInfo();
+    if (action === 'x') view.remove();
+  };
+  $('app').appendChild(view);
+}
+$('accessBtn').onclick = () => native && accessHelp();
 $('batteryBtn').onclick = () => native && void SaraPhone.openBattery();
 void refreshWake();
 setInterval(() => void refreshWake(), 2500);
@@ -348,3 +366,11 @@ w.showPage = (page: string) => {
   showPage(page);
   if (page === 'cloud') void loadCloud();
 };
+
+/* ---------- Video made by code ---------- */
+initVideo({
+  native,
+  url: URL_,
+  key: KEY,
+  token: () => w.sbToken(),
+});

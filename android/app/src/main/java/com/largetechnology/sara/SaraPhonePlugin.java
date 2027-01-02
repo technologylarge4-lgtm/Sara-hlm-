@@ -105,6 +105,13 @@ public class SaraPhonePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Android 13+ hides accessibility for apps installed from a file until the owner allows it here. */
+    @PluginMethod
+    public void openAppInfo(PluginCall call) {
+        open(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName())));
+        call.resolve();
+    }
+
     @PluginMethod
     public void openBattery(PluginCall call) {
         open(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
