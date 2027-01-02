@@ -153,7 +153,10 @@ public class SaraWakeService extends Service {
         ByteArrayOutputStream sound = new ByteArrayOutputStream();
         Mode mode = null;
         int length = 0, quiet = 0, loud = 0;
-        double floor = 300;
+        double floor = 100;
+        double envelope = 400;
+        android.media.audiofx.AutomaticGainControl agc = null;
+        android.media.audiofx.NoiseSuppressor noise = null;
         try (Recognizer wake = new Recognizer(model, RATE, "[\"सारा\", \"हे सारा\", \"[unk]\"]");
              Recognizer plain = new Recognizer(model, RATE, "[\"सारा\", \"हे सारा\", \"[unk]\"]")) {
             while (running && ears == me) {
@@ -170,8 +173,21 @@ public class SaraWakeService extends Service {
                 }
                 if (mic == null) {
                     int size = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE * 2);
-                    mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
-                    if (mic.getState() == AudioRecord.STATE_INITIALIZED) mic.startRecording();
+                    mic = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
+                    if (mic.getState() == AudioRecord.STATE_INITIALIZED) {
+                        // The phone's own far-voice helpers, where it has them.
+                        if (agc != null) agc.release();
+                        if (noise != null) noise.release();
+                        if (android.media.audiofx.AutomaticGainControl.isAvailable()) {
+                            agc = android.media.audiofx.AutomaticGainControl.create(mic.getAudioSessionId());
+                            if (agc != null) agc.setEnabled(true);
+                        }
+                        if (android.media.audiofx.NoiseSuppressor.isAvailable()) {
+                            noise = android.media.audiofx.NoiseSuppressor.create(mic.getAudioSessionId());
+                            if (noise != null) noise.setEnabled(true);
+                        }
+                        mic.startRecording();
+                    }
                 }
                 int n = mic.getState() == AudioRecord.STATE_INITIALIZED ? mic.read(buffer, 0, buffer.length) : -1;
                 if (n <= 0) {
@@ -182,14 +198,17 @@ public class SaraWakeService extends Service {
                     continue;
                 }
                 short[] original = java.util.Arrays.copyOf(buffer, n);
-                double sum = 0;
+                double raw = 0;
+                for (int i = 0; i < n; i++) raw += (double) original[i] * original[i];
+                raw = Math.sqrt(raw / n);
+                // Automatic gain: a far, faint voice is raised a lot, a near one only a little.
+                envelope = Math.max(raw, envelope * .97);
+                double gain = Math.max(2, Math.min(16, 4000 / Math.max(envelope, 1)));
                 for (int i = 0; i < n; i++) {
-                    // Many phones record this source quietly, so it is amplified.
-                    buffer[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, buffer[i] * 3));
-                    sum += (double) buffer[i] * buffer[i];
+                    buffer[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(original[i] * gain)));
                 }
-                double level = Math.sqrt(sum / n);
-                boolean voice = level > Math.max(700, floor * 2.5);
+                boolean voice = raw > Math.max(90, floor * 2.2);
+                double level = raw;
                 ByteBuffer bytes = ByteBuffer.allocate(n * 2).order(ByteOrder.LITTLE_ENDIAN);
                 bytes.asShortBuffer().put(buffer, 0, n);
 
@@ -252,6 +271,8 @@ public class SaraWakeService extends Service {
             lastError = "सुनना रुक गया: " + e.getMessage();
             status(lastError);
         } finally {
+            if (agc != null) agc.release();
+            if (noise != null) noise.release();
             if (mic != null) mic.release();
             unfocus();
         }
@@ -272,6 +293,18 @@ public class SaraWakeService extends Service {
 
     private void process(Mode mode, byte[] sound) {
         SaraControlService control = SaraControlService.instance;
+        normalise(sound);
+        if (mode == Mode.WAKE || mode == Mode.FOLLOW) {
+            String rough = offline(sound);
+            if ((mode == Mode.FOLLOW || WAKE.matcher(rough).find()) && INSTANT.matcher(rough).find()) {
+                String command = WAKE.matcher(rough).replaceAll(" ").trim();
+                lastHeard = rough;
+                status("सुना: " + rough);
+                followUntil = System.currentTimeMillis() + 20000;
+                main.post(() -> execute(command));
+                return;
+            }
+        }
         String text = write(sound);
         boolean woke = text != null && WAKE.matcher(text).find();
         if (text == null) {
@@ -308,7 +341,21 @@ public class SaraWakeService extends Service {
         main.post(() -> execute(command));
     }
 
-    /** Only used without internet. */
+    /** Simple switches that must react at once: no server round trip. */
+    private static final Pattern INSTANT = Pattern.compile(
+            "(टॉर्च|टार्च|फ्लैश|लाइट).*(चालू|बंद|ऑन|ऑफ|जला|बुझा)|(आवाज़|आवाज|वॉल्यूम).*(कम|बढ़|बढ़ा|तेज|धीम|बंद|फुल)|(अगला|पिछला) (गाना|वीडियो)|स्क्रीनशॉट");
+
+    /** Brings a quiet recording up to a clear level before it is written out. */
+    private static void normalise(byte[] pcm) {
+        java.nio.ShortBuffer samples = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+        int peak = 1;
+        for (int i = 0; i < samples.limit(); i++) peak = Math.max(peak, Math.abs((int) samples.get(i)));
+        float gain = Math.min(8f, 28000f / peak);
+        if (gain <= 1.2f) return;
+        for (int i = 0; i < samples.limit(); i++) samples.put(i, (short) (samples.get(i) * gain));
+    }
+
+    /** Quick on-phone guess at the words. */
     private String offline(byte[] pcm) {
         try (Recognizer free = new Recognizer(model, RATE)) {
             free.acceptWaveForm(pcm, pcm.length);

@@ -63,6 +63,14 @@ public class WakeTest {
     }
 
     @Test
+    public void alarmAndTimerAreUnderstood() {
+        org.junit.Assert.assertArrayEquals(new int[] { 6, 30 }, Extras.clock("सुबह 6:30 बजे का अलार्म लगाओ"));
+        org.junit.Assert.assertArrayEquals(new int[] { 19, 0 }, Extras.clock("शाम 7 बजे अलार्म"));
+        org.junit.Assert.assertNull(Extras.clock("अलार्म लगाओ"));
+        org.junit.Assert.assertEquals(300, Extras.seconds("5 मिनट का टाइमर"));
+    }
+
+    @Test
     public void teddyDraws() throws Exception {
         Bitmap picture = Bitmap.createBitmap(700, 500, Bitmap.Config.ARGB_8888);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {

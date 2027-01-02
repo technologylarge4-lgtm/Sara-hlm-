@@ -64,6 +64,9 @@ final class QuickCommands {
             return new Result("आवाज़ " + (next * 100 / max) + " प्रतिशत", null);
         }
 
+        Result phone = Extras.run(c, control, said, t);
+        if (phone != null) return phone;
+
         if (control == null) return null;
 
         if (has(t, "wifi|wi-fi|वाईफाई|वाई फाई|mobile data|\\bdata\\b|डेटा|डाटा|bluetooth|ब्लूटूथ|hotspot|हॉटस्पॉट")) {

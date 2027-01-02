@@ -54,6 +54,8 @@ public class SaraControlService extends AccessibilityService {
     private TextView status;
     private TeddyView arc;
     private LinearLayout choices;
+    private Button stopButton;
+    private WindowManager.LayoutParams place;
 
     @Override protected void onServiceConnected() { instance = this; }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
@@ -130,7 +132,7 @@ public class SaraControlService extends AccessibilityService {
             main.postDelayed(this::hidePanel, 6000);
             return;
         }
-        main.post(() -> arcSize(76)); // smaller while working, so it covers less of the screen
+        compact(true);
         worker = new Thread(() -> loop(goal, url, token, apiKey));
         worker.start();
     }
@@ -147,7 +149,7 @@ public class SaraControlService extends AccessibilityService {
         String screenshot = null;
         try {
             for (int step = 1; step <= MAX_STEPS && worker == me; step++) {
-                Thread.sleep(step == 1 ? 200 : 400);
+                Thread.sleep(step == 1 ? 200 : 350);
                 String app = currentApp();
                 if (BLOCKED.matcher(app.toLowerCase(Locale.ROOT)).find()) {
                     finish("SARA does not operate banking, payment or permission screens.");
@@ -155,6 +157,8 @@ public class SaraControlService extends AccessibilityService {
                 }
                 JSONObject body = new JSONObject().put("goal", goal).put("app", app)
                         .put("screen", readScreen()).put("history", history.toString());
+                // Games and video screens have no readable buttons: send the picture straight away.
+                if (screenshot == null && nodes.size() < 4) screenshot = takePicture();
                 if (screenshot != null) body.put("screenshot", screenshot);
                 screenshot = null;
                 JSONObject next = post(url, token, apiKey, body);
@@ -186,7 +190,14 @@ public class SaraControlService extends AccessibilityService {
                 boolean risky = next.optBoolean("sensitive")
                         || ((action.equals("tap") || action.equals("long_press")) && SENSITIVE.matcher(label.toLowerCase(Locale.ROOT)).find());
                 if (risky && !confirm("Allow: " + action + " " + label + "\n" + say, say)) { finish("Stopped: you did not allow it."); return; }
-                boolean ok = perform(action, node, next.optString("text"));
+                boolean ok;
+                if (action.equals("tap_at") || action.equals("drag")) {
+                    ok = point(action.equals("drag"), next.optInt("x", -1), next.optInt("y", -1), next.optInt("x2", -1), next.optInt("y2", -1));
+                    Thread.sleep(250);
+                    screenshot = takePicture();
+                } else {
+                    ok = perform(action, node, next.optString("text"));
+                }
                 history.append(step).append(". ").append(action).append(' ').append(label).append(ok ? "" : " (failed)").append('\n');
             }
             if (worker == me) finish("Stopped after " + MAX_STEPS + " steps.");
@@ -358,6 +369,7 @@ public class SaraControlService extends AccessibilityService {
             status.setText("SARA is working...");
             choices = new LinearLayout(this);
             Button stop = new Button(this);
+            stopButton = stop;
             stop.setText("STOP SARA");
             stop.setOnClickListener(v -> stop());
             panel.addView(arc);
@@ -366,7 +378,7 @@ public class SaraControlService extends AccessibilityService {
             panel.addView(status);
             panel.addView(choices);
             panel.addView(stop);
-            WindowManager.LayoutParams p = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams p = place = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.BOTTOM;
@@ -374,6 +386,23 @@ public class SaraControlService extends AccessibilityService {
             panel.setAlpha(0f);
             panel.setTranslationY(220f);
             panel.animate().alpha(1f).translationY(0f).setDuration(280).start();
+        });
+    }
+
+    /**
+     * While working, only a small stop button at the left edge is left, so that the app's own
+     * buttons (Next, Post, Upload...) are not covered and can be pressed.
+     */
+    private void compact(boolean small) {
+        main.post(() -> {
+            if (panel == null || place == null) return;
+            arc.setVisibility(small ? android.view.View.GONE : android.view.View.VISIBLE);
+            status.setVisibility(small ? android.view.View.GONE : android.view.View.VISIBLE);
+            stopButton.setText(small ? "■" : "STOP SARA");
+            place.width = small ? Math.round(52 * getResources().getDisplayMetrics().density) : WindowManager.LayoutParams.MATCH_PARENT;
+            place.gravity = small ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.BOTTOM;
+            panel.setPadding(small ? 4 : 24, small ? 4 : 16, small ? 4 : 24, small ? 4 : 16);
+            ((WindowManager) getSystemService(WINDOW_SERVICE)).updateViewLayout(panel, place);
         });
     }
 
@@ -413,7 +442,21 @@ public class SaraControlService extends AccessibilityService {
     private static final Pattern NO = Pattern.compile("नहीं|नही|मत |रहने|रद्द|कैंसल|रुको|\\bno\\b|nahi|cancel|stop");
     private static final Pattern YES = Pattern.compile("हाँ|हां|^जी|कर दो|करदो|ठीक है|ओके|\\byes\\b|\\bhaan\\b|\\bok\\b");
 
+    /** A touch or drag at a place in the picture; coordinates run from 0 to 1000. */
+    @SuppressWarnings("deprecation")
+    private boolean point(boolean drag, int x, int y, int x2, int y2) {
+        if (x < 0 || y < 0 || x > 1000 || y > 1000 || (drag && (x2 < 0 || y2 < 0 || x2 > 1000 || y2 > 1000))) return false;
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        ((WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(m);
+        Path path = new Path();
+        path.moveTo(x * m.widthPixels / 1000f, y * m.heightPixels / 1000f);
+        if (drag) path.lineTo(x2 * m.widthPixels / 1000f, y2 * m.heightPixels / 1000f);
+        return dispatchGesture(new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, drag ? 300 : 60)).build(), null, null);
+    }
+
     private boolean confirm(String question, String spoken) throws InterruptedException {
+        compact(false);
         final boolean[] yes = { false };
         CountDownLatch answered = new CountDownLatch(1);
         main.post(() -> {
@@ -445,11 +488,13 @@ public class SaraControlService extends AccessibilityService {
         try {
             return answered.await(90, TimeUnit.SECONDS) && yes[0];
         } finally {
+            compact(true);
             if (wake != null) wake.cancelAnswer();
         }
     }
 
     private void finish(String message) {
+        compact(false);
         show(message);
         main.postDelayed(this::hidePanel, 6000);
         worker = null;

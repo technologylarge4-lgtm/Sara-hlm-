@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 final class Uploader {
     private static final Pattern UPLOAD = Pattern.compile("upload|अपलोड|पोस्ट कर|post kar|डाल द|डाल दो|daal d");
     private static final Pattern VIDEO = Pattern.compile("video|वीडियो|विडियो|reel|रील|shorts|शॉर्ट");
+    private static final Pattern NEWEST = Pattern.compile("नई|नया|latest|लेटेस्ट|आखिरी|अभी वाली|last video");
     private static final Pattern NO = Pattern.compile("कैंसल|cancel|रहने|रद्द|नहीं|मत |stop|रुको");
     private static final String[][] NUMBERS = {
             { "पहली", "पहला", "एक", "one", "first", "1", "नई", "नया", "latest", "लेटेस्ट", "आखिरी", "last" },
@@ -99,6 +100,10 @@ final class Uploader {
         List<Bitmap> pictures = new ArrayList<>();
         for (Video v : videos) pictures.add(v.picture);
         control.choose("कौन सी वीडियो? नंबर बोलें या दबाएँ", pictures, pick);
+        if (NEWEST.matcher(command.toLowerCase(Locale.ROOT)).find()) {
+            pick.accept(0);
+            return;
+        }
         wake.expectAnswer("कौन सी वीडियो डालूँ? नंबर बोलिए, एक सबसे नई है।", said -> {
             int index = number(said.toLowerCase(Locale.ROOT), videos.size());
             boolean cancel = index < 0 && NO.matcher(said.toLowerCase(Locale.ROOT)).find();
