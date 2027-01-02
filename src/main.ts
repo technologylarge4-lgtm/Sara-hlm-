@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import {initVideo} from './video';
 /** Adds sign-in, Wake Mode, live voice, project preview and SARA Cloud on top of public/app.js. */
 import {App as NativeApp} from '@capacitor/app';
@@ -278,28 +279,77 @@ async function shareProject(code: string) {
   const file = await Filesystem.writeFile({path: 'sara-project.html', data: code, directory: Directory.Cache, encoding: Encoding.UTF8});
   await Share.share({title: 'SARA project', files: [file.uri]}).catch(() => {});
 }
+/** The preview frame is sandboxed, where storage throws; give generated apps an in-memory one. */
+const SHIM = '<script>for(const k of ["localStorage","sessionStorage"]){try{window[k].length}catch(e){const m=new Map();Object.defineProperty(window,k,{value:{getItem:n=>m.has(n)?m.get(n):null,setItem:(n,v)=>m.set(n,String(v)),removeItem:n=>m.delete(n),clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}}</scr' + 'ipt>';
+const withShim = (html: string) => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => h + SHIM) : SHIM + html);
+
+interface ProjectFile {
+  name: string;
+  code: string;
+}
+export function projectFiles(text: string): ProjectFile[] {
+  const files: ProjectFile[] = [];
+  const names: Record<string, string> = {html: 'index.html', css: 'style.css', javascript: 'script.js', js: 'script.js', python: 'main.py', java: 'Main.java', json: 'data.json'};
+  text.split('```').forEach((part, i) => {
+    if (!(i % 2)) return;
+    const info = part.slice(0, part.indexOf('\n')).trim().split(/\s+/);
+    const code = part.slice(part.indexOf('\n') + 1);
+    // a path given by the model, kept inside the project folder
+    let name = (info.slice(1).find((x) => /\.\w+$/.test(x)) ?? (info[0]?.includes('.') ? info[0] : '')).replace(/[^\w./-]/g, '').replace(/\.\.+/g, '.').replace(/^[./]+/, '');
+    name ||= names[(info[0] || '').toLowerCase()] ?? `file${files.length + 1}.txt`;
+    const same = files.findIndex((f) => f.name === name);
+    if (same >= 0) name = `${files.length + 1}-${name}`;
+    files.push({name, code});
+  });
+  return files;
+}
+/** index.html with its local stylesheets and scripts put inline. */
+function page(files: ProjectFile[]) {
+  const main = files.find((f) => f.name.endsWith('index.html')) ?? files.find((f) => /<!doctype html|<html/i.test(f.code));
+  if (!main) return '';
+  const find = (ref: string) => files.find((f) => f !== main && f.name.endsWith(ref.replace(/^\.?\//, '')))?.code;
+  return main.code
+    .replace(/<link[^>]+href=["']([^"':]+\.css)["'][^>]*>/gi, (tag, ref) => (find(ref) ? `<style>${find(ref)}</style>` : tag))
+    .replace(/<script([^>]*)\ssrc=["']([^"':]+\.js)["']([^>]*)><\/script>/gi, (tag, a, ref, b) => (find(ref) ? `<script${a}${b}>${find(ref)}</scr` + 'ipt>' : tag));
+}
+async function shareZip(files: ProjectFile[]) {
+  const zip = new JSZip();
+  files.forEach((f) => zip.file(f.name, f.code));
+  const name = 'sara-project.zip';
+  if (!native) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await zip.generateAsync({type: 'blob'}));
+    a.download = name;
+    a.click();
+    return;
+  }
+  const file = await Filesystem.writeFile({path: name, data: await zip.generateAsync({type: 'base64'}), directory: Directory.Cache});
+  await Share.share({title: 'SARA project', files: [file.uri]}).catch(() => {});
+}
 function fullScreen(code: string) {
   const view = el(`<div class="full"><button class="secondary">✕ बंद करें</button><iframe sandbox="allow-scripts"></iframe></div>`);
-  view.querySelector('iframe')!.srcdoc = code;
+  view.querySelector('iframe')!.srcdoc = withShim(code);
   view.querySelector('button')!.onclick = () => view.remove();
   $('app').appendChild(view);
 }
 const render = w.render;
 w.render = (body: HTMLElement, text: string) => {
   render(body, text);
-  text.split('```').forEach((part, i) => {
-    const code = part.slice(part.indexOf('\n') + 1);
-    if (!(i % 2) || !/<!doctype html|<html/i.test(code)) return;
-    const bar = el('<div class="project"></div>');
-    bar.append(
-      w.button('⛶ Full screen', () => fullScreen(code)),
-      w.button('☁ Cloud में save', () => void upload([new File([code], 'project.html', {type: 'text/html'})])),
-      w.button('⬇ Share / Save', () => void shareProject(code)),
-    );
-    const frame = el('<iframe sandbox="allow-scripts"></iframe>') as HTMLIFrameElement;
-    frame.srcdoc = code;
-    body.append(bar, frame);
-  });
+  const files = projectFiles(text);
+  if (!files.length) return;
+  const code = page(files);
+  const bar = el('<div class="project"></div>');
+  bar.append(w.button('🗜 ZIP download', () => void shareZip(files)));
+  body.append(bar);
+  if (!code) return;
+  bar.append(
+    w.button('⛶ Full screen', () => fullScreen(code)),
+    w.button('☁ Cloud में save', () => void upload([new File([code], 'project.html', {type: 'text/html'})])),
+    w.button('⬇ HTML share', () => void shareProject(code)),
+  );
+  const frame = el('<iframe class="preview" sandbox="allow-scripts"></iframe>') as HTMLIFrameElement;
+  frame.srcdoc = withShim(code);
+  body.append(frame);
 };
 
 /* ---------- SARA Cloud (1 GB) ---------- */

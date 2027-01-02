@@ -57,6 +57,8 @@ public class SaraWakeService extends Service {
     /** Shortly after a command, the next one needs no "Sara". */
     private volatile long followUntil;
     private AudioFocusRequest focus;
+    /** Set by the notification button: listen now, without "Sara". */
+    private volatile boolean talkNow;
     private static final Pattern COMMAND = Pattern.compile(
             "open|खोल|ओपन|चला|play|प्ले|बंद|चालू|कॉल|call|volume|आवाज|आवाज़|search|सर्च|back|वापस|home|होम|scroll|स्क्रॉल|zoom|ज़ूम|जूम|torch|टॉर्च|फ्लैश|flash|upload|अपलोड|photo|फोटो|फ़ोटो|video|वीडियो|भेज|रुको", Pattern.CASE_INSENSITIVE);
 
@@ -68,6 +70,12 @@ public class SaraWakeService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && "stop".equals(intent.getAction())) {
             stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (intent != null && "talk".equals(intent.getAction()) && running) {
+            commandUntil = System.currentTimeMillis() + 10000;
+            talkNow = true;
+            show("SARA: बोलिए...");
             return START_NOT_STICKY;
         }
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -116,6 +124,8 @@ public class SaraWakeService extends Service {
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .addAction(new Notification.Action.Builder(null, "🎤 बोलें", PendingIntent.getService(this, 2,
+                        new Intent(this, SaraWakeService.class).setAction("talk"), PendingIntent.FLAG_IMMUTABLE)).build())
                 .addAction(new Notification.Action.Builder(null, "बंद करें", stop).build())
                 .build();
     }
@@ -144,11 +154,13 @@ public class SaraWakeService extends Service {
         Mode mode = null;
         int length = 0, quiet = 0, loud = 0;
         double floor = 300;
-        try (Recognizer wake = new Recognizer(model, RATE, "[\"सारा\", \"[unk]\"]")) {
+        try (Recognizer wake = new Recognizer(model, RATE, "[\"सारा\", \"हे सारा\", \"[unk]\"]");
+             Recognizer plain = new Recognizer(model, RATE, "[\"सारा\", \"हे सारा\", \"[unk]\"]")) {
             while (running && ears == me) {
                 if (paused || Voice.playing) {
                     if (mic != null) { mic.release(); mic = null; }
                     wake.reset();
+                    plain.reset();
                     before.clear();
                     sound.reset();
                     mode = null;
@@ -169,6 +181,7 @@ public class SaraWakeService extends Service {
                     pause(3000);
                     continue;
                 }
+                short[] original = java.util.Arrays.copyOf(buffer, n);
                 double sum = 0;
                 for (int i = 0; i < n; i++) {
                     // Many phones record this source quietly, so it is amplified.
@@ -188,7 +201,10 @@ public class SaraWakeService extends Service {
                     Mode start = null;
                     long now = System.currentTimeMillis();
                     SaraControlService control = SaraControlService.instance;
-                    if (loud >= 2) {
+                    if (talkNow) {
+                        talkNow = false;
+                        start = Mode.COMMAND;
+                    } else if (loud >= 2) {
                         if (answer != null && now < answerUntil) start = Mode.ANSWER;
                         else if (now < commandUntil) start = Mode.COMMAND;
                         else if (now < followUntil && (control == null || !control.busy())) start = Mode.FOLLOW;
@@ -197,7 +213,10 @@ public class SaraWakeService extends Service {
                         String heard = wake.acceptWaveForm(buffer, n)
                                 ? new JSONObject(wake.getResult()).optString("text")
                                 : new JSONObject(wake.getPartialResult()).optString("partial");
-                        if (heard.contains("सारा")) start = Mode.WAKE;
+                        String second = plain.acceptWaveForm(original, n)
+                                ? new JSONObject(plain.getResult()).optString("text")
+                                : new JSONObject(plain.getPartialResult()).optString("partial");
+                        if (heard.contains("सारा") || second.contains("सारा")) start = Mode.WAKE;
                     }
                     if (start != null) {
                         mode = start;
@@ -215,13 +234,14 @@ public class SaraWakeService extends Service {
                 sound.write(bytes.array(), 0, n * 2);
                 length += n * 1000 / RATE;
                 quiet = voice ? 0 : quiet + n * 1000 / RATE;
-                if (length >= 8000 || (length >= 1200 && quiet >= 1100)) {
+                if (length >= 8000 || (length >= 800 && quiet >= 700)) {
                     byte[] said = sound.toByteArray();
                     sound.reset();
                     Mode was = mode;
                     mode = null;
                     loud = 0;
                     wake.reset();
+                    plain.reset();
                     mic.release();
                     mic = null;
                     process(was, said);
@@ -346,6 +366,7 @@ public class SaraWakeService extends Service {
         boolean locked = getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();
         if (control != null && control.busy()) control.stop();
         String goal = command;
+        if (control != null && !locked && Uploader.handle(this, control, command)) return;
         try {
             // On a locked phone only torch and volume work: anyone nearby could say "Sara".
             QuickCommands.Result quick = QuickCommands.run(this, locked ? null : control, command);
@@ -368,6 +389,15 @@ public class SaraWakeService extends Service {
         }
         SharedPreferences p = prefs(this);
         control.start(goal, p.getString("url", ""), p.getString("token", ""), p.getString("apiKey", ""));
+    }
+
+    /** Hands a task to the screen controller after giving the opened app time to appear. */
+    void startControl(String goal, long delay) {
+        main.postDelayed(() -> {
+            SaraControlService control = SaraControlService.instance;
+            SharedPreferences p = prefs(this);
+            if (control != null) control.start(goal, p.getString("url", ""), p.getString("token", ""), p.getString("apiKey", ""));
+        }, delay);
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }

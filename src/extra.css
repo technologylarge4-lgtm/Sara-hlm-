@@ -28,3 +28,7 @@
 
 .help{overflow:auto;padding:24px;background:#0b1022;line-height:1.7;font-size:14px}.help li{margin-bottom:10px}.help button{margin-top:10px;flex-shrink:0}
 .vfile{display:block;margin:6px 0 12px;font-size:12px}
+.message iframe.preview{height:62vh}
+.project{display:flex;flex-wrap:wrap;gap:10px}
+.attached{display:flex;align-items:center;gap:8px;background:#ffffff14;border-radius:10px;padding:4px 10px;font-size:11px}
+.attached img{width:34px;height:34px;object-fit:cover;border-radius:7px}

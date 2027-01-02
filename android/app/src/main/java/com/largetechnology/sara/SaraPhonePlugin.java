@@ -29,6 +29,8 @@ import java.util.Map;
 /** Phone actions. Calls and messages only open the dialer/app: the user presses the final button. */
 @CapacitorPlugin(name = "SaraPhone", permissions = {
         @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }),
+        @Permission(alias = "videos", strings = { "android.permission.READ_MEDIA_VIDEO" }),
+        @Permission(alias = "storage", strings = { Manifest.permission.READ_EXTERNAL_STORAGE }),
         @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }),
         @Permission(alias = "call", strings = { Manifest.permission.CALL_PHONE }),
         @Permission(alias = "notify", strings = { "android.permission.POST_NOTIFICATIONS" }) })
@@ -78,9 +80,11 @@ public class SaraPhonePlugin extends Plugin {
             call.resolve();
             return;
         }
+        String media = android.os.Build.VERSION.SDK_INT >= 33 ? "videos" : "storage";
         if (getPermissionState("mic") != PermissionState.GRANTED || getPermissionState("call") == PermissionState.PROMPT
+                || getPermissionState(media) == PermissionState.PROMPT
                 || (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("notify") == PermissionState.PROMPT)) {
-            requestPermissionForAliases(android.os.Build.VERSION.SDK_INT >= 33 ? new String[] { "mic", "notify", "contacts", "call" } : new String[] { "mic", "contacts", "call" }, call, "wakeAnswered");
+            requestPermissionForAliases(android.os.Build.VERSION.SDK_INT >= 33 ? new String[] { "mic", "notify", "contacts", "call", "videos" } : new String[] { "mic", "contacts", "call", "storage" }, call, "wakeAnswered");
             return;
         }
         startWake(call);

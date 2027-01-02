@@ -33,7 +33,12 @@ const CODY = "You are Large Cody, the senior engineering and design agent inside
   "You write production quality code in any language, debug, plan architecture, and design graphics (logos, posters, UI) as SVG, canvas or HTML. " +
   "Reply in the user's language. Think about what the user really wants, then deliver complete working work, never placeholders or 'rest of the code here'. " +
   "For anything visual or interactive give ONE complete self-contained mobile friendly HTML file in an html block with polished modern design and animation; the app previews it live. " +
-  "For other languages give complete files in fenced blocks with file names. You cannot run code or compile an APK, so never say you did.";
+  "For a project with several files, put each file in its own fenced block whose first line is the language followed by the path, like ```css style.css — the app previews index.html with them and offers a ZIP. " +
+  "Websites and apps must look professional and real: a clear visual identity, responsive layout, real sections and working interactions, smooth animation, and no lorem ipsum. " +
+  "For 3D sites use three.js from https://cdn.jsdelivr.net/npm/ as ES modules, with lighting, shadows and touch control. " +
+  "If the user attaches a design or screenshot, reproduce its layout, spacing and colours closely with your own placeholder brand text and images; never copy a real company's logo or build a look-alike of its login or payment page. " +
+  "You cannot run code or compile an APK, so never say you did.";
+let attachment = null;
 let cody = pref("cody");
 function setMode(on) {
   cody = !!on;
@@ -102,7 +107,9 @@ async function askModel() {
   const messages = [{ role: "system", content: system }].concat(history.slice(-20).map((t) => ({ role: t.role, content: t.text.slice(0, 50000) })));
   while (messages.length > 2 && JSON.stringify(messages).length > 100000) messages.splice(1, 1);
   const request = { task: "chat", max_tokens: cody ? 32768 : 16384, quality: cody ? "high" : "fast", grounding: pref("researchMode") };
-  const d = await (await saraCall({ ...request, messages })).json();
+  const file = attachment;
+  const d = await (await saraCall({ ...request, messages, ...(file ? { attachment: file, grounding: false } : {}) })).json();
+  if (file === attachment) clearAttachment();
   let answer = d.answer || "";
   // A long program can be cut off mid file: ask for the rest and join it.
   for (let i = 0; cody && i < 3 && (answer.split("```").length % 2 === 0); i++) {
@@ -129,7 +136,7 @@ async function sendMessage(text) {
   showPage("chat"); $("chatWelcome").classList.add("hidden");
   if (busy) { toast("पिछला जवाब आ रहा है, थोड़ा रुकें।"); $("chatInput").value = text; return; }
   addMessage(text, "user");
-  const making = /(bana|generate|बना|create|build|make)/i.test(text) && !/(how |kaise|कैसे|website|web ?site|app|game|software|code|वेबसाइट|ऐप)/i.test(text);
+  const making = !attachment && /(bana|generate|बना|create|build|make)/i.test(text) && !/(how |kaise|कैसे|website|web ?site|app|game|software|code|वेबसाइट|ऐप)/i.test(text);
   if (making && /(video|वीडियो)/i.test(text)) return makeVideo(text);
   if (making && /(image|photo|picture|फोटो|इमेज)/i.test(text)) return makeImage(text);
   const mine = session;
@@ -198,7 +205,27 @@ function chooseOption(btn, group) {
   btn.classList.add("active");
   if (group === "sizes") imageSize = btn.textContent.trim(); else imageStyle = btn.textContent.trim();
 }
-function pickAttachment() { callNative("pickAttachment"); }
+/* A picture sent along with the next message ("make a site like this"). */
+function pickAttachment() {
+  const input = document.createElement("input"); input.type = "file"; input.accept = "image/*";
+  input.onchange = async () => {
+    if (!input.files[0]) return;
+    try {
+      const bitmap = await createImageBitmap(input.files[0]);
+      const k = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas"); canvas.width = Math.round(bitmap.width * k); canvas.height = Math.round(bitmap.height * k);
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL("image/jpeg", 0.85);
+      clearAttachment();
+      attachment = { mimeType: "image/jpeg", dataBase64: url.split(",")[1] };
+      const chip = document.createElement("button"); chip.id = "attached"; chip.className = "attached";
+      chip.innerHTML = '<img alt=""> फ़ोटो जुड़ी है ✕'; chip.querySelector("img").src = url; chip.onclick = clearAttachment;
+      $("chatInput").before(chip);
+    } catch (e) { toast("यह फ़ोटो नहीं खुली।"); }
+  };
+  input.click();
+}
+function clearAttachment() { attachment = null; const chip = $("attached"); if (chip) chip.remove(); }
 function voiceTyping() { if (hasNative("startVoiceTyping")) callNative("startVoiceTyping"); else toast("Voice सिर्फ़ Android app में चलती है।"); }
 
 /* Live voice (the listening loop is in src/main.ts). */

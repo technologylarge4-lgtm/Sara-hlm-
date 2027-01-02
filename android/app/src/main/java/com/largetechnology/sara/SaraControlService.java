@@ -70,6 +70,37 @@ public class SaraControlService extends AccessibilityService {
 
     void dismiss() { main.post(this::hidePanel); }
 
+    /** Shows numbered pictures to pick from, by tap (or by voice, handled by the caller). */
+    void choose(String question, List<Bitmap> pictures, java.util.function.IntConsumer pick) {
+        popup(question);
+        main.post(() -> {
+            if (choices == null) return;
+            arcSize(90);
+            android.widget.GridLayout grid = new android.widget.GridLayout(this);
+            grid.setColumnCount(3);
+            int side = getResources().getDisplayMetrics().widthPixels / 3 - 24;
+            for (int i = 0; i < pictures.size(); i++) {
+                int index = i;
+                android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
+                android.widget.ImageView image = new android.widget.ImageView(this);
+                image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                image.setImageBitmap(pictures.get(i));
+                image.setBackgroundColor(0xFF232A4A);
+                TextView number = new TextView(this);
+                number.setText(" " + (i + 1) + " ");
+                number.setTextSize(20);
+                number.setTextColor(Color.WHITE);
+                number.setBackgroundColor(0xCC7B5CFF);
+                cell.addView(image, side, side);
+                cell.addView(number, new android.widget.FrameLayout.LayoutParams(-2, -2));
+                cell.setPadding(4, 4, 4, 4);
+                cell.setOnClickListener(v -> pick.accept(index));
+                grid.addView(cell);
+            }
+            choices.addView(grid);
+        });
+    }
+
     void popup(String text) {
         wakeScreen();
         showPanel();
@@ -116,7 +147,7 @@ public class SaraControlService extends AccessibilityService {
         String screenshot = null;
         try {
             for (int step = 1; step <= MAX_STEPS && worker == me; step++) {
-                Thread.sleep(step == 1 ? 300 : 700);
+                Thread.sleep(step == 1 ? 200 : 400);
                 String app = currentApp();
                 if (BLOCKED.matcher(app.toLowerCase(Locale.ROOT)).find()) {
                     finish("SARA does not operate banking, payment or permission screens.");

@@ -55,6 +55,14 @@ public class WakeTest {
     }
 
     @Test
+    public void spokenNumbersPickVideos() {
+        org.junit.Assert.assertEquals(0, Uploader.number("नई वाली", 6));
+        org.junit.Assert.assertEquals(1, Uploader.number("दूसरी वाली वीडियो", 6));
+        org.junit.Assert.assertEquals(2, Uploader.number("3", 6));
+        org.junit.Assert.assertEquals(-1, Uploader.number("कैंसल", 6));
+    }
+
+    @Test
     public void teddyDraws() throws Exception {
         Bitmap picture = Bitmap.createBitmap(700, 500, Bitmap.Config.ARGB_8888);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {

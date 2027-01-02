@@ -13,6 +13,10 @@ interface Scene {
   emoji: string;
   motion: string;
   seconds: number;
+  layout: string;
+  items: string[];
+  value: number;
+  suffix: string;
 }
 interface Env {
   native: boolean;
@@ -49,6 +53,10 @@ export function readStoryboard(answer: string): Scene[] {
     emoji: String(s.emoji ?? '').slice(0, 8),
     motion: String(s.motion ?? 'zoom'),
     seconds: Math.max(2, Math.min(Number(s.seconds) || 4, 10)),
+    layout: ['title', 'list', 'number', 'bars', 'quote'].includes(s.layout) ? s.layout : 'title',
+    items: (Array.isArray(s.items) ? s.items : []).slice(0, 5).map((x: unknown) => String(x).slice(0, 60)),
+    value: Math.max(0, Number(s.value) || 0),
+    suffix: String(s.suffix ?? '').slice(0, 12),
   }));
   const total = scenes.reduce((n, s) => n + s.seconds, 0);
   if (total > 180) scenes.forEach((s) => (s.seconds *= 180 / total));
@@ -59,7 +67,8 @@ export function readStoryboard(answer: string): Scene[] {
 async function storyboard(idea: string, photos: number, ownVoice: boolean) {
   const system = 'You are a video director. Turn the idea into a short video storyboard. Reply with JSON only: ' +
     '{"scenes":[{"text":"big headline, max 6 words","subtitle":"one short line","narration":"what the voice says in this scene, 1 sentence",' +
-    '"colors":["#rrggbb","#rrggbb"],"emoji":"one emoji","motion":"zoom|slide|rise|pop","seconds":4}]}. ' +
+    '"colors":["#rrggbb","#rrggbb"],"emoji":"one emoji","motion":"zoom|slide|rise|pop","layout":"title|list|number|bars|quote","items":["for list or bars; bars as Label:number"],"value":0,"suffix":"","seconds":4}]}. ' +
+    'Vary the layouts like a motion designer: open with title, use list for points, number for one impressive figure (value + suffix), bars to compare, quote for a saying. Never invent facts or figures the user did not give. ' +
     'Use the language of the idea (Hindi in Devanagari). Dark rich background colors. Follow the user\'s wishes about length, mood and content: ' +
     'if a length is asked, the seconds of all scenes add up to it (up to 180, up to 40 scenes); otherwise 5 to 8 scenes.' +
     (photos ? ` The user added ${photos} photo(s); they are shown in order, so write scenes that fit them.` : '') +
@@ -119,6 +128,7 @@ export function drawScene(c: CanvasRenderingContext2D, scene: Scene, photo: Imag
       c.fill();
     }
   }
+  shapes(c, scene, t, u);
   const enter = ease(t / 0.7);
   c.save();
   c.globalAlpha = enter * Math.min(1, (length - t) / 0.35 + 0.05);
@@ -126,23 +136,103 @@ export function drawScene(c: CanvasRenderingContext2D, scene: Scene, photo: Imag
   if (scene.motion === 'slide') c.translate((1 - enter) * -w * 0.6, 0);
   else if (scene.motion === 'rise') c.translate(0, (1 - enter) * h * 0.25);
   else {
-    const s = scene.motion === 'pop' ? 0.4 + enter * 0.6 + Math.sin(Math.min(t, 0.7) * 4.5) * 0.06 : 0.92 + p * 0.12;
+    const s = scene.motion === 'pop' ? 0.4 + enter * 0.6 + Math.sin(Math.min(t, 0.7) * 4.5) * 0.06 : 0.92 + p * 0.1;
     c.scale(s, s);
   }
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillStyle = '#fff';
-  c.shadowColor = 'rgba(0,0,0,0.5)';
-  c.shadowBlur = u * 0.02;
-  let y = photo ? h * 0.2 : -u * 0.12;
-  if (!photo && scene.emoji) {
-    c.font = `${u * 0.2}px sans-serif`;
-    c.fillText(scene.emoji, 0, y - u * 0.16 + Math.sin(t * 2.5) * u * 0.012);
+  c.shadowColor = 'rgba(0,0,0,0.55)';
+  c.shadowBlur = u * 0.025;
+  c.shadowOffsetY = u * 0.008;
+  const alpha = c.globalAlpha;
+  if (scene.layout === 'list' || scene.layout === 'bars') {
+    write(c, scene.text, 0, -u * 0.38, w * 0.85, u * 0.07, true);
+    const values = scene.items.map((x) => Number(x.split(':')[1]) || 0);
+    const most = Math.max(1, ...values);
+    scene.items.forEach((item, i) => {
+      const show = ease((t - 0.4 - i * 0.35) / 0.5);
+      const y = -u * 0.18 + i * u * 0.13;
+      c.globalAlpha = alpha * show;
+      const width = Math.min(w, h * 0.9) * 0.82;
+      const x = -width / 2 + (1 - show) * u * 0.25;
+      c.fillStyle = 'rgba(255,255,255,0.16)';
+      c.beginPath();
+      c.roundRect(x, y - u * 0.05, width, u * 0.1, u * 0.025);
+      c.fill();
+      if (scene.layout === 'bars') {
+        const fill = c.createLinearGradient(x, 0, x + width, 0);
+        fill.addColorStop(0, '#55d9ff');
+        fill.addColorStop(1, '#ff4fa3');
+        c.fillStyle = fill;
+        c.beginPath();
+        c.roundRect(x, y - u * 0.05, Math.max(u * 0.05, width * (values[i] / most) * show), u * 0.1, u * 0.025);
+        c.fill();
+      }
+      c.fillStyle = '#fff';
+      c.font = `700 ${u * 0.04}px sans-serif`;
+      c.fillText(scene.layout === 'bars' ? item.replace(':', '  ') : `✦  ${item}`, x + width / 2, y, width * 0.92);
+    });
+  } else if (scene.layout === 'number' && scene.value) {
+    write(c, scene.text, 0, -u * 0.22, w * 0.85, u * 0.065, true);
+    c.font = `900 ${u * 0.2}px sans-serif`;
+    c.fillText(`${Math.round(scene.value * ease(t / 1.8)).toLocaleString('en-IN')}${scene.suffix}`, 0, u * 0.04, w * 0.9);
+    c.globalAlpha = alpha * ease((t - 0.8) / 0.6);
+    write(c, scene.subtitle, 0, u * 0.24, w * 0.82, u * 0.045, false);
+  } else if (scene.layout === 'quote') {
+    c.font = `900 ${u * 0.22}px serif`;
+    c.fillText('“', 0, -u * 0.25);
+    // words appear one after another
+    const words = scene.text.split(' ');
+    const y = write(c, words.slice(0, Math.max(1, Math.ceil(words.length * ease(t / 1.6)))).join(' '), 0, -u * 0.08, w * 0.8, u * 0.07, true);
+    write(c, scene.subtitle, 0, y + u * 0.04, w * 0.8, u * 0.042, false);
+  } else {
+    let y = photo ? h * 0.2 : -u * 0.12;
+    if (!photo && scene.emoji) {
+      c.font = `${u * 0.2}px sans-serif`;
+      c.fillText(scene.emoji, 0, y - u * 0.16 + Math.sin(t * 2.5) * u * 0.012);
+    }
+    y = write(c, scene.text, 0, y + u * 0.03, w * 0.85, u * 0.085, true);
+    const line = w * 0.3 * ease((t - 0.35) / 0.5);
+    c.fillStyle = '#55d9ff';
+    c.fillRect(-line / 2, y - u * 0.04, line, u * 0.008);
+    c.fillStyle = '#fff';
+    c.globalAlpha = alpha * ease((t - 0.5) / 0.6);
+    write(c, scene.subtitle, 0, y + u * 0.04, w * 0.82, u * 0.045, false);
   }
-  y = write(c, scene.text, 0, y + u * 0.03, w * 0.85, u * 0.085, true);
-  c.globalAlpha *= ease((t - 0.5) / 0.6);
-  write(c, scene.subtitle, 0, y + u * 0.02, w * 0.82, u * 0.045, false);
   c.restore();
+  // a quick wipe opens every scene
+  if (t < 0.45) {
+    const k = ease(t / 0.45);
+    c.fillStyle = scene.colors[1];
+    c.beginPath();
+    c.moveTo(w * k * 1.6, 0);
+    c.lineTo(w, 0);
+    c.lineTo(w, h);
+    c.lineTo(w * k * 1.6 - w * 0.6, h);
+    c.fill();
+  }
+}
+
+/** Slowly turning glass shapes that give the background depth. */
+function shapes(c: CanvasRenderingContext2D, scene: Scene, t: number, u: number) {
+  const {width: w, height: h} = c.canvas;
+  const seed = scene.text.length;
+  for (let i = 0; i < 5; i++) {
+    const size = u * (0.08 + ((seed + i * 3) % 5) * 0.025);
+    c.save();
+    c.translate((((seed * 53 + i * 211) % 100) / 100) * w, (((i * 97 + seed * 29) % 100) / 100) * h + Math.sin(t + i) * u * 0.03);
+    c.rotate(t * (i % 2 ? 0.4 : -0.3) + i);
+    c.strokeStyle = 'rgba(255,255,255,0.16)';
+    c.fillStyle = 'rgba(255,255,255,0.05)';
+    c.lineWidth = u * 0.006;
+    c.beginPath();
+    if (i % 2) c.arc(0, 0, size, 0, Math.PI * 2);
+    else c.roundRect(-size, -size, size * 2, size * 2, size * 0.35);
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
 }
 
 async function voiceFor(audio: AudioContext, text: string) {
