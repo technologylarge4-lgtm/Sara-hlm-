@@ -28,6 +28,7 @@ final class QuickCommands {
         return Pattern.compile(words).matcher(text).find();
     }
 
+    static final String PLAY_FIRST = "play-first";
     private static final String OFF = "\\boff\\b|\\bband\\b|बंद|बन्द|ऑफ|बुझा";
     private static final String MULTI = "upload|अपलोड|send|भेज|message|मैसेज|\\band\\b| और | फिर |करके";
 
@@ -108,13 +109,17 @@ final class QuickCommands {
             return null; // let the AI look in the phone app
         }
 
-        if (has(t, "youtube|यूट्यूब|यू ट्यूब") && has(t, "चला|play|प्ले|search|सर्च|ढूंढ|ढूँढ") && !has(t, "upload|अपलोड")) {
-            String q = t.replaceAll("youtube|यूट्यूब|यू ट्यूब|ओपन|open|खोल\\S*|चला\\S*|play|प्ले|search|सर्च|ढूंढ\\S*|ढूँढ\\S*|करो|कर दो|करके|कर| पर | पे | में | और | वीडियो |video", " ").replaceAll("\\s+", " ").trim();
+        String verbs = "चला|play|प्ले|लगा|बजा|सुना|laga|baja|chala|suna";
+        boolean song = has(t, "कोई|\\bkoi\\b") && has(t, "गाना|गाने|\\bsong\\b|\\bgana\\b") && has(t, verbs);
+        if ((song || has(t, "youtube|यूट्यूब|यू ट्यूब") && has(t, verbs + "|search|सर्च|ढूंढ|ढूँढ")) && !has(t, "upload|अपलोड")) {
+            String q = t.replaceAll("youtube|यूट्यूब|यू ट्यूब|ओपन|open|खोल\\S*|चला\\S*|लगा\\S*|बजा\\S*|सुना\\S*|laga\\S*|baja\\S*|play|प्ले|search|सर्च|ढूंढ\\S*|ढूँढ\\S*|करो|कर दो|करके|कर| पर | पे | में | और | वीडियो |video", " ").replaceAll("\\s+", " ").trim();
+            // "Any song" has nothing to search for, so pick new songs.
+            if (has(t, "गाना|गाने|\\bsong\\b|\\bgana\\b") && q.replaceAll("कोई|एक|अच्छा|अच्छे|नया|गाना|गाने|\\bkoi\\b|\\bsong\\b|\\bgana\\b| सा | सी |\\bsa\\b", " ").trim().length() < 3) q = "नए हिंदी गाने";
             if (!q.isEmpty()) {
                 control.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                boolean play = has(t, "चला|play|प्ले");
-                return new Result(q + " खोज रही हूँ", play ? "YouTube search results for \"" + q + "\" are open. Tap the first real video (not an ad), then you are done." : null);
+                boolean play = has(t, verbs);
+                return new Result(play ? "अभी लगाती हूँ" : q + " खोज रही हूँ", play ? PLAY_FIRST : null);
             }
         }
 

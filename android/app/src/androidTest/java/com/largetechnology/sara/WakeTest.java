@@ -71,6 +71,13 @@ public class WakeTest {
     }
 
     @Test
+    public void clearSentencesSkipTheServer() {
+        org.junit.Assert.assertTrue(SaraWakeService.CLEAR.matcher("यूट्यूब में कोई गाना लगा").matches());
+        org.junit.Assert.assertTrue(SaraWakeService.CLEAR.matcher("व्हाट्सएप खोलो").matches());
+        org.junit.Assert.assertFalse(SaraWakeService.CLEAR.matcher("यूट्यूब पर अरिजीत का गाना चलाओ").matches());
+    }
+
+    @Test
     public void teddyDraws() throws Exception {
         Bitmap picture = Bitmap.createBitmap(700, 500, Bitmap.Config.ARGB_8888);
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {

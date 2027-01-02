@@ -122,6 +122,38 @@ public class SaraControlService extends AccessibilityService {
         arc.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px));
     }
 
+    /** Recent small talk, so that SARA's replies follow on from each other. */
+    private static String talk = "";
+
+    /** Taps the first video of the YouTube results as soon as it appears, without asking the AI. */
+    void playFirst(Runnable fallback) {
+        Pattern video = Pattern.compile("play video|views|बार देखा|व्यू");
+        Pattern advert = Pattern.compile("\\bad\\b|sponsored|प्रायोजित|विज्ञापन");
+        new Thread(() -> {
+            for (int attempt = 0; attempt < 20; attempt++) {
+                try { Thread.sleep(400); } catch (InterruptedException e) { return; }
+                AccessibilityNodeInfo root = getRootInActiveWindow();
+                if (root == null || !String.valueOf(root.getPackageName()).contains("youtube")) continue;
+                java.util.ArrayDeque<AccessibilityNodeInfo> queue = new java.util.ArrayDeque<>();
+                queue.add(root);
+                for (int seen = 0; !queue.isEmpty() && seen < 400; seen++) {
+                    AccessibilityNodeInfo node = queue.poll();
+                    String words = String.valueOf(node.getContentDescription()).toLowerCase(Locale.ROOT);
+                    if (video.matcher(words).find() && !advert.matcher(words).find()) {
+                        for (AccessibilityNodeInfo hit = node; hit != null; hit = hit.getParent()) {
+                            if (hit.isClickable() && hit.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+                        }
+                    }
+                    for (int i = 0; i < node.getChildCount(); i++) {
+                        AccessibilityNodeInfo child = node.getChild(i);
+                        if (child != null) queue.add(child);
+                    }
+                }
+            }
+            main.post(fallback);
+        }).start();
+    }
+
     synchronized void start(String goal, String url, String token, String apiKey) {
         stop();
         wakeScreen();
@@ -156,7 +188,7 @@ public class SaraControlService extends AccessibilityService {
                     return;
                 }
                 JSONObject body = new JSONObject().put("goal", goal).put("app", app)
-                        .put("screen", readScreen()).put("history", history.toString());
+                        .put("screen", readScreen()).put("history", history.toString()).put("talk", talk);
                 // Games and video screens have no readable buttons: send the picture straight away.
                 if (screenshot == null && nodes.size() < 4) screenshot = takePicture();
                 if (screenshot != null) body.put("screenshot", screenshot);
@@ -168,6 +200,10 @@ public class SaraControlService extends AccessibilityService {
                 String say = next.optString("say");
                 show("Step " + step + ": " + (say.isEmpty() ? action : say));
                 if (action.equals("done")) {
+                    if (step == 1) {
+                        talk = talk + "Owner: " + goal + "\nSARA: " + say + "\n";
+                        if (talk.length() > 1500) talk = talk.substring(talk.length() - 1500);
+                    }
                     finish(say.isEmpty() ? "हो गया" : say);
                     speak(say.isEmpty() ? "हो गया" : say);
                     return;

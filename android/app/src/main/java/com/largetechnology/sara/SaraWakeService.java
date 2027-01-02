@@ -50,6 +50,7 @@ public class SaraWakeService extends Service {
     private android.os.PowerManager.WakeLock cpu;
     private Model model;
     private volatile Thread ears;
+    private final java.util.concurrent.ExecutorService thinker = java.util.concurrent.Executors.newSingleThreadExecutor();
     /** Set while SARA waits for a reply to her own question; returns true once understood. */
     private volatile Predicate<String> answer;
     private volatile long answerUntil;
@@ -152,13 +153,17 @@ public class SaraWakeService extends Service {
         ArrayDeque<byte[]> before = new ArrayDeque<>();
         ByteArrayOutputStream sound = new ByteArrayOutputStream();
         Mode mode = null;
-        int length = 0, quiet = 0, loud = 0;
+        int length = 0, quiet = 0, loud = 0, spoken = 0;
+        double peak = 0;
+        StringBuilder rough = new StringBuilder();
         double floor = 100;
         double envelope = 400;
         android.media.audiofx.AutomaticGainControl agc = null;
         android.media.audiofx.NoiseSuppressor noise = null;
         try (Recognizer wake = new Recognizer(model, RATE, "[\"सारा\", \"हे सारा\", \"[unk]\"]");
-             Recognizer plain = new Recognizer(model, RATE, "[\"सारा\", \"हे सारा\", \"[unk]\"]")) {
+             Recognizer plain = new Recognizer(model, RATE, "[\"सारा\", \"हे सारा\", \"[unk]\"]");
+             // Writes the words on the phone while they are being spoken, so a known command needs no waiting.
+             Recognizer free = new Recognizer(model, RATE)) {
             while (running && ears == me) {
                 if (paused || Voice.playing) {
                     if (mic != null) { mic.release(); mic = null; }
@@ -172,7 +177,7 @@ public class SaraWakeService extends Service {
                     continue;
                 }
                 if (mic == null) {
-                    int size = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE * 2);
+                    int size = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE * 8);
                     mic = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
                     if (mic.getState() == AudioRecord.STATE_INITIALIZED) {
                         // The phone's own far-voice helpers, where it has them.
@@ -207,7 +212,8 @@ public class SaraWakeService extends Service {
                 for (int i = 0; i < n; i++) {
                     buffer[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(original[i] * gain)));
                 }
-                boolean voice = raw > Math.max(90, floor * 2.2);
+                // While a sentence is being recorded, music far quieter than the speaker counts as silence.
+                boolean voice = raw > Math.max(Math.max(90, floor * 2.2), mode == null ? 0 : peak * .25);
                 double level = raw;
                 ByteBuffer bytes = ByteBuffer.allocate(n * 2).order(ByteOrder.LITTLE_ENDIAN);
                 bytes.asShortBuffer().put(buffer, 0, n);
@@ -241,7 +247,14 @@ public class SaraWakeService extends Service {
                         mode = start;
                         length = 0;
                         quiet = 0;
-                        for (byte[] chunk : before) sound.write(chunk, 0, chunk.length);
+                        spoken = 0;
+                        peak = raw;
+                        free.reset();
+                        rough.setLength(0);
+                        for (byte[] chunk : before) {
+                            sound.write(chunk, 0, chunk.length);
+                            if (free.acceptWaveForm(chunk, chunk.length)) rough.append(' ').append(new JSONObject(free.getResult()).optString("text"));
+                        }
                         before.clear();
                         if (start == Mode.WAKE) {
                             focus();
@@ -251,9 +264,16 @@ public class SaraWakeService extends Service {
                     continue;
                 }
                 sound.write(bytes.array(), 0, n * 2);
+                if (free.acceptWaveForm(bytes.array(), n * 2)) rough.append(' ').append(new JSONObject(free.getResult()).optString("text"));
                 length += n * 1000 / RATE;
+                if (voice) {
+                    spoken += n * 1000 / RATE;
+                    peak = Math.max(peak, raw);
+                }
                 quiet = voice ? 0 : quiet + n * 1000 / RATE;
-                if (length >= 8000 || (length >= 800 && quiet >= 700)) {
+                // Only "Sara" so far: give time for the rest. Otherwise finish soon after the last word.
+                int pauseNeeded = mode == Mode.WAKE && spoken < 700 ? 1500 : 600;
+                if (length >= 8000 || (length >= 600 && quiet >= pauseNeeded)) {
                     byte[] said = sound.toByteArray();
                     sound.reset();
                     Mode was = mode;
@@ -261,10 +281,17 @@ public class SaraWakeService extends Service {
                     loud = 0;
                     wake.reset();
                     plain.reset();
-                    mic.release();
-                    mic = null;
-                    process(was, said);
+                    rough.append(' ').append(new JSONObject(free.getFinalResult()).optString("text"));
+                    String guess = rough.toString().trim().replaceAll("\\s+", " ");
                     unfocus();
+                    show("समझ रही हूँ...");
+                    thinker.execute(() -> {
+                        try {
+                            process(was, said, guess);
+                        } catch (Exception e) {
+                            lastError = "Command नहीं चली: " + e.getMessage();
+                        }
+                    });
                 }
             }
         } catch (Exception | UnsatisfiedLinkError e) {
@@ -291,27 +318,29 @@ public class SaraWakeService extends Service {
         focus = null;
     }
 
-    private void process(Mode mode, byte[] sound) {
+    private void process(Mode mode, byte[] sound, String rough) {
         SaraControlService control = SaraControlService.instance;
-        normalise(sound);
-        if (mode == Mode.WAKE || mode == Mode.FOLLOW) {
-            String rough = offline(sound);
-            if ((mode == Mode.FOLLOW || WAKE.matcher(rough).find()) && INSTANT.matcher(rough).find()) {
-                String command = WAKE.matcher(rough).replaceAll(" ").trim();
+        if (mode == Mode.WAKE || mode == Mode.FOLLOW || mode == Mode.COMMAND) {
+            String command = WAKE.matcher(rough).replaceAll(" ").replaceAll("\\s+", " ").trim();
+            // After "Sara" alone or a short follow-up, the wake word need not be in the sentence.
+            boolean addressed = mode != Mode.WAKE || WAKE.matcher(rough).find();
+            if (addressed && (INSTANT.matcher(command).find() || CLEAR.matcher(command).matches())) {
                 lastHeard = rough;
                 status("सुना: " + rough);
+                commandUntil = 0;
                 followUntil = System.currentTimeMillis() + 20000;
                 main.post(() -> execute(command));
                 return;
             }
         }
+        normalise(sound);
         String text = write(sound);
         boolean woke = text != null && WAKE.matcher(text).find();
         if (text == null) {
-            text = offline(sound);
+            text = rough;
             woke = mode == Mode.WAKE;
         }
-        if (text.isEmpty() || (mode == Mode.WAKE && !woke) || (mode == Mode.FOLLOW && !woke && !COMMAND.matcher(text).find())) {
+        if (text.isEmpty() || (mode == Mode.WAKE && !woke && !COMMAND.matcher(text).find()) || (mode == Mode.FOLLOW && !woke && !COMMAND.matcher(text).find())) {
             hidePopup();
             return;
         }
@@ -332,8 +361,8 @@ public class SaraWakeService extends Service {
         String command = WAKE.matcher(text).replaceAll(" ").replaceAll("^[\\s,.!?।]+|[\\s,.!?।]+$", "").trim();
         if (command.length() < 2) {
             commandUntil = System.currentTimeMillis() + 10000;
-            show("SARA: जी बॉस, बोलिए...");
-            say("जी बॉस");
+            // No spoken reply here: the microphone must stay open for the command.
+            show("SARA: जी, बोलिए...");
             return;
         }
         commandUntil = 0;
@@ -345,6 +374,11 @@ public class SaraWakeService extends Service {
     private static final Pattern INSTANT = Pattern.compile(
             "(टॉर्च|टार्च|फ्लैश|लाइट).*(चालू|बंद|ऑन|ऑफ|जला|बुझा)|(आवाज़|आवाज|वॉल्यूम).*(कम|बढ़|बढ़ा|तेज|धीम|बंद|फुल)|(अगला|पिछला) (गाना|वीडियो)|स्क्रीनशॉट");
 
+    /** Whole sentences the phone's own recogniser gets right, done without the server. */
+    static final Pattern CLEAR = Pattern.compile(
+            "(यूट्यूब|यू ट्यूब)( पर| पे| में)?( कोई| एक)?( अच्छा| नया)?( सा| सी)?( गाना| गाने) ?(चला|लगा|बजा|सुना)(ओ| दो| दे| दीजिए)?"
+                    + "|(यूट्यूब|यू ट्यूब|व्हाट्सएप|व्हाट्सऐप|इंस्टाग्राम|फेसबुक|कैमरा|गैलरी) (खोलो|खोल दो|खोल|ओपन|ओपन करो|ओपन कर दो)");
+
     /** Brings a quiet recording up to a clear level before it is written out. */
     private static void normalise(byte[] pcm) {
         java.nio.ShortBuffer samples = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer();
@@ -353,16 +387,6 @@ public class SaraWakeService extends Service {
         float gain = Math.min(8f, 28000f / peak);
         if (gain <= 1.2f) return;
         for (int i = 0; i < samples.limit(); i++) samples.put(i, (short) (samples.get(i) * gain));
-    }
-
-    /** Quick on-phone guess at the words. */
-    private String offline(byte[] pcm) {
-        try (Recognizer free = new Recognizer(model, RATE)) {
-            free.acceptWaveForm(pcm, pcm.length);
-            return new JSONObject(free.getFinalResult()).optString("text").trim();
-        } catch (Exception e) {
-            return "";
-        }
     }
 
     /** Accurate words from the server; null if it cannot be reached. */
@@ -419,11 +443,14 @@ public class SaraWakeService extends Service {
             QuickCommands.Result quick = QuickCommands.run(this, locked ? null : control, command);
             if (quick != null) {
                 say(quick.reply);
+                if (control != null && QuickCommands.PLAY_FIRST.equals(quick.next)) {
+                    String again = command;
+                    control.playFirst(() -> startControl(again, 0));
+                    return;
+                }
                 if (control != null && quick.next == null) control.flash("SARA: " + quick.reply);
                 if (quick.next == null) return;
                 goal = quick.next;
-            } else {
-                say("ठीक है, कर रही हूँ");
             }
         } catch (Exception e) {
             lastError = "Command नहीं चली: " + e.getMessage();
@@ -452,6 +479,7 @@ public class SaraWakeService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        thinker.shutdownNow();
         instance = null;
         ears = null;
         answer = null;

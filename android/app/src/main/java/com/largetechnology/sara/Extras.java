@@ -69,7 +69,7 @@ final class Extras {
         if (has(t, "बैटरी|battery") && !has(t, "setting|सेटिंग|saver|सेवर")) {
             return say("बैटरी " + c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) + " प्रतिशत है");
         }
-        if (has(t, "गाना|गाने|\\bsong\\b|music|म्यूजिक|म्यूज़िक") && !has(t, "youtube|यूट्यूब|search|सर्च|volume|आवाज|वॉल्यूम") && t.trim().split("\\s+").length <= 5) {
+        if (has(t, "गाना|गाने|\\bsong\\b|music|म्यूजिक|म्यूज़िक") && !has(t, "कोई|youtube|यूट्यूब|search|सर्च|volume|आवाज|वॉल्यूम") && t.trim().split("\\s+").length <= 5) {
             int key = has(t, "अगला|next") ? KeyEvent.KEYCODE_MEDIA_NEXT
                     : has(t, "पिछला|previous") ? KeyEvent.KEYCODE_MEDIA_PREVIOUS
                     : has(t, "रोक|pause|पॉज|बंद|stop") ? KeyEvent.KEYCODE_MEDIA_PAUSE

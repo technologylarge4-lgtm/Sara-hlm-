@@ -73,7 +73,7 @@ final class Voice {
                     }
                     MAIN.post(() -> play(c, file, words, mine));
                 } catch (Exception e) {
-                    skipServerUntil = System.currentTimeMillis() + 300000;
+                    skipServerUntil = System.currentTimeMillis() + 3600000;
                     MAIN.post(() -> phone(c, words, mine));
                 }
             }).start();
