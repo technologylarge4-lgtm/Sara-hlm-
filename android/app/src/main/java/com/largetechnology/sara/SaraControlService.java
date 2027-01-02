@@ -189,6 +189,12 @@ public class SaraControlService extends AccessibilityService {
                 // Checked here on the phone, not only by the model.
                 boolean risky = next.optBoolean("sensitive")
                         || ((action.equals("tap") || action.equals("long_press")) && SENSITIVE.matcher(label.toLowerCase(Locale.ROOT)).find());
+                // A touch by position gets the same check: what is written under the finger, and store screens.
+                if (action.equals("tap_at") || action.equals("drag")) {
+                    String under = labelAt(next.optInt("x", -1), next.optInt("y", -1));
+                    risky = risky || app.equals("com.android.vending") || SENSITIVE.matcher(under.toLowerCase(Locale.ROOT)).find();
+                    if (label.isEmpty()) label = under;
+                }
                 if (risky && !confirm("Allow: " + action + " " + label + "\n" + say, say)) { finish("Stopped: you did not allow it."); return; }
                 boolean ok;
                 if (action.equals("tap_at") || action.equals("drag")) {
@@ -441,6 +447,23 @@ public class SaraControlService extends AccessibilityService {
 
     private static final Pattern NO = Pattern.compile("नहीं|नही|मत |रहने|रद्द|कैंसल|रुको|\\bno\\b|nahi|cancel|stop");
     private static final Pattern YES = Pattern.compile("हाँ|हां|^जी|कर दो|करदो|ठीक है|ओके|\\byes\\b|\\bhaan\\b|\\bok\\b");
+
+    /** Text of the controls under a point given on the 0 to 1000 scale. */
+    @SuppressWarnings("deprecation")
+    private String labelAt(int x, int y) {
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        ((WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(m);
+        StringBuilder found = new StringBuilder();
+        android.graphics.Rect area = new android.graphics.Rect();
+        for (AccessibilityNodeInfo node : nodes) {
+            node.getBoundsInScreen(area);
+            // Large containers are skipped: their text is not what is being touched.
+            if (area.contains(x * m.widthPixels / 1000, y * m.heightPixels / 1000) && area.height() < m.heightPixels / 4) {
+                found.append(label(node)).append(' ');
+            }
+        }
+        return found.toString().trim();
+    }
 
     /** A touch or drag at a place in the picture; coordinates run from 0 to 1000. */
     @SuppressWarnings("deprecation")
